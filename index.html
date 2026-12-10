@@ -3,77 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GN Party 2026 - Đổi đợt tham dự</title>
+<title>YEP 2026 - Tiệc cuối năm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
 <style>
+:root{--red:#A80F1F;--red2:#8C0C19;--gold:#F3C968;--gold2:#E7B24A;--cream:#FBEBD6;--cream2:#FFF6E8;--ink:#3A1A10;--mut:#7A5A44;--line:#EBD3A8}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f8;color:#1c2630;line-height:1.4}
-header{background:#0b6b3a;color:#fff;padding:14px 16px}
-header h1{margin:0;font-size:1.15rem}header p{margin:4px 0 0;font-size:.85rem;opacity:.9}
-main{max-width:1100px;margin:0 auto;padding:12px}
-.tabs{display:flex;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.1);margin-bottom:12px;overflow:hidden}
-.tabs button{flex:1;background:none;color:#55616c;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px;font-size:1rem}
-.tabs button.on{color:#0b6b3a;border-bottom-color:#0b6b3a;font-weight:600}
-.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-label.f{display:block;font-weight:600;margin:8px 0 4px}
-select,input[type=text],input[type=password]{width:100%;padding:11px;font-size:1rem;border:1px solid #b9c3cc;border-radius:8px;background:#fff}
-button{font-size:1rem;padding:11px 18px;border:0;border-radius:8px;background:#0b6b3a;color:#fff;cursor:pointer}
-button.sec{background:#e3e8ec;color:#1c2630}
-button:disabled{background:#aab5bd;cursor:not-allowed}
+body{margin:0;font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--cream);color:var(--ink);line-height:1.45;font-size:15px}
+header{background:var(--red);color:#FBE3C0;padding:20px 16px 34px;text-align:center}
+header .k{display:inline-block;background:var(--gold);color:#7A0C16;font-size:.72rem;font-weight:600;padding:4px 14px;border-radius:999px}
+header h1{margin:10px 0 0;font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:700;color:#F6D58A;font-size:2rem;line-height:1.15}
+header p{margin:8px 0 0;font-size:.82rem}
+main{max-width:1100px;margin:0 auto;padding:0 12px 24px}
+.tabs{display:flex;background:#fff;border-radius:14px;border:1px solid var(--line);margin:-18px 0 14px;overflow:hidden;position:relative}
+.tabs button{flex:1;background:none;color:var(--mut);border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 6px;font-size:.95rem;font-family:inherit}
+.tabs button.on{color:var(--red);border-bottom-color:var(--red);font-weight:600}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid var(--line)}
+.card h3.t0{margin:0 0 4px;font-size:1.05rem;color:var(--red)}
+label.f{display:block;font-weight:500;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
+select,input[type=text],input[type=password],input:not([type]){width:100%;padding:12px;font-size:1rem;font-family:inherit;border:1px solid #D9B77E;border-radius:10px;background:#fff;color:var(--ink)}
+button{font-size:.95rem;font-weight:500;font-family:inherit;padding:12px 20px;border:0;border-radius:10px;background:var(--red);color:#FFF1DE;cursor:pointer}
+button.sec{background:#fff;color:var(--red);border:1px solid #D9B77E}
+button:disabled{background:#cdbfae;color:#fff;cursor:not-allowed}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:.95rem}
-.err{background:#fde8e8;color:#9b1c1c}.ok{background:#e1f5e8;color:#0b5a30}.warn{background:#fff4d6;color:#7a5200}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:.9rem}
+.err{background:#FCE4E4;color:#8C1D1D}.ok{background:#E7F3DA;color:#27500A}.warn{background:#FFF1CC;color:#6B4A00}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .metrics.four{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:700px){.metrics.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.m{background:#eef2f5;border-radius:8px;padding:10px;text-align:center}
-.m b{display:block;font-size:1.4rem;font-weight:600}.m span{font-size:.78rem;color:#55616c}
+.m{background:var(--cream2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.m b{display:block;font-size:1.5rem;font-weight:600;color:var(--red)}.m span{font-size:.75rem;color:var(--mut)}
 table{width:100%;border-collapse:collapse}
-td,th{font-size:.88rem;padding:6px 4px;text-align:center;border-bottom:1px solid #edf0f2}
-th{font-weight:500;color:#55616c;background:#f7f9fa}td:first-child,th:first-child{text-align:left}
-h3{font-size:.95rem;margin:14px 0 6px}
+td,th{font-size:.86rem;padding:7px 4px;text-align:center;border-bottom:1px solid #F0DDBC}
+th{font-weight:500;color:var(--mut);background:var(--cream2)}td:first-child,th:first-child{text-align:left}
+h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:760px){.cols{grid-template-columns:1fr}}
-.col h2{font-size:1rem;margin:0 0 4px;padding:8px 10px;background:#e8f3ec;border-radius:8px}
-.gh{font-size:.8rem;color:#55616c;margin:12px 0 2px;display:flex;justify-content:space-between;border-bottom:1px solid #dfe5ea;padding-bottom:2px}
-.p{display:flex;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid #edf0f2;border-radius:6px;cursor:pointer}
-.p.sel{background:#d8f0e0}.p.lock{background:#f6f6f6;color:#6b7782;cursor:default}
-.p input{width:20px;height:20px;flex:none}
-.p .i{width:22px;text-align:right;color:#8a96a0;font-size:.8rem;flex:none}
-.p .b{flex:1;min-width:0}.p .n{font-weight:600}.p .s{font-size:.8rem;color:#55616c}
-.tag{display:inline-block;font-size:.72rem;background:#e3e8ec;border-radius:10px;padding:1px 8px;margin:2px 4px 0 0}
-.chip{display:inline-block;font-size:.78rem;font-weight:600;border-radius:12px;padding:2px 10px;white-space:nowrap;flex:none}
-.chip i{font-style:normal;display:inline-block;background:rgba(0,0,0,.14);border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;margin-right:5px;font-size:.72rem}
+.col h2{font-size:.98rem;margin:0 0 4px;padding:9px 12px;background:var(--gold);color:#6B0A14;border-radius:10px}
+.gh{font-size:.78rem;color:var(--mut);margin:12px 0 2px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:2px}
+.p{display:flex;gap:8px;align-items:center;padding:9px 6px;border-bottom:1px solid #F5E6C8;border-radius:8px;cursor:pointer}
+.p.sel{background:#FDE9B8}.p.lock{background:#F7F1E8;color:#8A7A6A;cursor:default}
+.p input{width:20px;height:20px;flex:none;accent-color:var(--red)}
+.p .i{width:22px;text-align:right;color:#A58E78;font-size:.78rem;flex:none}
+.p .b{flex:1;min-width:0}.p .n{font-weight:500}.p .s{font-size:.78rem;color:var(--mut)}
+.tag{display:inline-block;font-size:.7rem;background:var(--cream);border-radius:10px;padding:1px 8px;margin:2px 4px 0 0}
+.chip{display:inline-block;font-size:.76rem;font-weight:600;border-radius:12px;padding:2px 10px;white-space:nowrap;flex:none}
+.chip i{font-style:normal;display:inline-block;background:rgba(0,0,0,.14);border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;margin-right:5px;font-size:.7rem}
 .c-gd{background:#ede9fe;color:#4c1d95}.c-tx{background:#fef3c7;color:#92400e}.c-px{background:#dbeafe;color:#1e3a8a}
-.bar{position:sticky;bottom:0;background:#fff;border-top:2px solid #0b6b3a;padding:10px 12px;margin:0 -12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.bar .t{flex:1;min-width:200px;font-size:.95rem}
+.bar{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--red);padding:10px 12px;margin:0 -12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar .t{flex:1;min-width:200px;font-size:.92rem}
 .hide{display:none}
+#app.ovmode #status,#app.ovmode #dash,#app.ovmode .cols,#app.ovmode .bar,#app.ovmode .note,#app.ovmode #appMsg,#app.ovmode .card>.msg.warn{display:none}
 .xe{display:inline-block;margin:2px 6px 2px 0;font-size:.82rem}
-.good{color:#0b5a30}.bad{color:#9b1c1c;font-weight:600}
-.note{font-size:.78rem;color:#6b7782;margin-top:8px}
+.good{color:#27500A}.bad{color:#A32D2D;font-weight:600}
+.note{font-size:.78rem;color:var(--mut);margin-top:10px}
+.ticket{margin-top:14px;border:2px solid var(--gold2);border-radius:18px;overflow:hidden;background:#fff}
+.tk1{padding:14px 14px 12px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tk1 small{font-size:.72rem;color:var(--mut)}
+.tk1 .nm{font-size:1.2rem;font-weight:600;color:var(--red);line-height:1.25;margin:2px 0}
+.tk1 .sb{font-size:.8rem;color:#5A4030}
+.dot{background:var(--gold);color:#7A0C16;border-radius:12px;padding:6px 12px;text-align:center;flex:none}
+.dot small{display:block;color:#7A0C16}.dot b{font-size:1.05rem;font-weight:600}
+.tk2{border-top:2px dashed var(--gold2);display:flex}
+.tk2>div{flex:1;padding:12px 14px}.tk2>div+div{border-left:1px solid var(--line)}
+.tk2 small{font-size:.72rem;color:var(--mut);display:block}.tk2 b{display:block;font-size:1.5rem;font-weight:600}.tk2 em{font-style:normal;font-size:.74rem;color:#5A4030}
+.ovbar{height:8px;border-radius:4px;background:var(--gold);overflow:hidden;display:flex}.ovbar i{display:block;background:var(--red)}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #F0DDBC;font-size:.86rem}.srow:last-child{border:0}
+.srow .a{width:130px;flex:none}.srow .c{width:70px;text-align:right;color:#5A4030;flex:none}.srow .g{flex:1}
 </style>
 </head>
 <body>
 <header>
-  <h1>GN Party WinMart Tây Bắc Bộ</h1>
-  <p>Đợt 1: 16/12/2026 &middot; Đợt 2: 17/12/2026 &middot; Lưng Đồi Camping, Thanh Thủy</p>
+  <span class="k">YEP WinMart Tây Bắc Bộ</span>
+  <h1>Tiệc cuối năm 2026</h1>
+  <p>Đợt 1: 16/12/2026 &middot; Đợt 2: 17/12/2026<br>Lưng Đồi Camping, Thanh Thủy, Phú Thọ</p>
 </header>
 <main>
-  <div class="tabs"><button id="tabBtnMe" class="on">Của tôi</button><button id="tabBtnOv">Tổng quan</button><button id="tabBtnSt">Theo siêu thị</button></div>
+  <div class="tabs"><button id="tabBtnMe" class="on">Của tôi</button><button id="tabBtnSt">Theo siêu thị</button></div>
 
   <section id="tabMe">
     <div class="card">
-      <h3 style="margin-top:0">Tra cứu thông tin của bạn</h3>
+      <h3 class="t0">Tra cứu thông tin của bạn</h3>
       <label class="f" for="maNV">Mã nhân viên</label>
       <input id="maNV" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Ví dụ: 6012345">
       <div class="row" style="margin-top:12px"><button id="meBtn">Xem thông tin</button></div>
       <div id="meOut"></div>
-      <div class="note">Muốn đổi đợt? Nhờ Giám đốc hoặc hành chính siêu thị của bạn đổi giúp (chỉ đổi được với người cùng siêu thị).</div>
+      <div class="note">Cần đổi đợt? Liên hệ giám đốc hoặc hành chính siêu thị của bạn.</div>
     </div>
   </section>
 
-  <section id="tabOv" class="hide">
-    <div id="ovBody" class="card">Đang tải...</div>
-  </section>
 
   <section id="tabSt" class="hide">
     <section class="card" id="loginCard">
@@ -90,8 +108,10 @@ h3{font-size:.95rem;margin:14px 0 6px}
         <div class="row" style="justify-content:space-between">
           <strong id="storeName"></strong>
           <select id="adminStore" class="hide" style="width:auto;margin:0"></select>
+          <button class="sec hide" id="ovBtn" style="padding:10px 14px">Tổng quan</button>
           <span class="row"><button class="sec" id="reloadBtn">Tải lại</button><button class="sec" id="logoutBtn">Thoát</button></span>
         </div>
+        <div id="ovBody" class="hide">Đang tải...</div>
         <div id="status"></div>
         <div id="dash"></div>
         <div class="msg warn" style="font-size:.85rem">
@@ -135,12 +155,9 @@ h3{font-size:.95rem;margin:14px 0 6px}
   // ---------- tabs
   function tab(which){
     $('tabMe').classList.toggle('hide', which!=='me'); $('tabBtnMe').classList.toggle('on', which==='me');
-    $('tabOv').classList.toggle('hide', which!=='ov'); $('tabSt').classList.toggle('hide', which!=='st');
-    $('tabBtnOv').classList.toggle('on', which==='ov'); $('tabBtnSt').classList.toggle('on', which==='st');
-    if(which==='ov') loadOverview();
+    $('tabSt').classList.toggle('hide', which!=='st'); $('tabBtnSt').classList.toggle('on', which==='st');
   }
   $('tabBtnMe').addEventListener('click', function(){tab('me')});
-  $('tabBtnOv').addEventListener('click', function(){tab('ov')});
   $('tabBtnSt').addEventListener('click', function(){tab('st')});
 
   // ---------- của tôi
@@ -150,15 +167,18 @@ h3{font-size:.95rem;margin:14px 0 6px}
     show(out,'ok','Đang tra cứu...');
     call(q('action=lookup&ma='+encodeURIComponent(ma))).then(function(j){
       var p=j.p; clear(out);
-      var c=el('div','card'); c.style.border='2px solid #0f6e3b'; c.style.marginTop='12px';
-      c.appendChild(el('h3','',p.hoTen)); c.style.paddingTop='6px';
-      var lines=[['Mã NV',p.maNV],['Chức danh',p.chucDanh],['Siêu thị',p.sieuThi],['Đợt tham dự',p.dot+' ('+p.ngay+')'],
-        ['Xe',p.maXe+(p.loaiXe?' · '+p.loaiXe:'')],['Vai trò trên xe',p.vaiTro||'Thành viên'],['Bàn tiệc',p.ban?('Bàn '+p.ban):'-'],['Chi tiết bàn',p.tenBan||'-']];
-      lines.forEach(function(l){var d=el('div'); d.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eee';
-        var a=el('span','',l[0]); a.style.color='#667'; var b=el('b','',l[1]); b.style.textAlign='right'; d.appendChild(a); d.appendChild(b); c.appendChild(d)});
-      out.appendChild(c);
+      var t=el('div','ticket'), t1=el('div','tk1'), l=el('div');
+      l.appendChild(el('small','','Mã NV '+p.maNV)); l.appendChild(el('div','nm',p.hoTen)); l.appendChild(el('div','sb',p.chucDanh+' · '+p.sieuThi));
+      var d=el('div','dot'); d.appendChild(el('small','',p.dot)); d.appendChild(el('b','',(p.ngay||'').slice(0,5)));
+      t1.appendChild(l); t1.appendChild(d); t.appendChild(t1);
+      var t2=el('div','tk2'), x=el('div'), bn=el('div');
+      x.appendChild(el('small','','Xe')); x.appendChild(el('b','',p.maXe==='Tự di chuyển'?'Tự đi':p.maXe)); x.appendChild(el('em','',(p.loaiXe&&p.maXe!=='Tự di chuyển'?p.loaiXe+' · ':'')+(p.vaiTro||'Thành viên')));
+      bn.appendChild(el('small','','Bàn tiệc')); bn.appendChild(el('b','',p.ban?'Bàn '+p.ban:'-')); bn.appendChild(el('em','',p.tenBan||''));
+      t2.appendChild(x); t2.appendChild(bn); t.appendChild(t2); out.appendChild(t);
     }).catch(function(e){show(out,'err',e.message)});
   }
+  function setOv(on){ $('app').classList.toggle('ovmode', on); $('ovBody').classList.toggle('hide', !on); $('ovBtn').textContent=on?'Danh sách':'Tổng quan'; if(on) loadOverview(); }
+  $('ovBtn').addEventListener('click', function(){ setOv(!$('app').classList.contains('ovmode')); });
   $('meBtn').addEventListener('click', lookupMe);
   $('maNV').addEventListener('keydown', function(e){if(e.key==='Enter')lookupMe()});
 
@@ -169,8 +189,8 @@ h3{font-size:.95rem;margin:14px 0 6px}
     rows.forEach(function(r){var x=el('tr'); r.forEach(function(c){x.appendChild(el('td','',String(c)))}); t.appendChild(x)}); return t;
   }
   function loadOverview(){
-    var box=$('ovBody'); 
-    call(q('action=overview')).then(function(o){
+    var box=$('ovBody');
+    call(q('action=overview&code='+encodeURIComponent(state.code))).then(function(o){
       clear(box);
       box.appendChild(el('div','msg '+(o.locked?'warn':'ok'), o.locked ? 'Đã hết hạn đổi ('+fmtLock(o.lockAt)+').' : 'Được đổi đến '+fmtLock(o.lockAt)+'.'));
       var m=el('div','metrics four');
@@ -178,7 +198,12 @@ h3{font-size:.95rem;margin:14px 0 6px}
       box.appendChild(m);
       box.appendChild(el('div','note','Tổng nhân sự gồm '+o.nv+' nhân viên, '+o.gd+' giám đốc siêu thị và '+o.lanhdao+' Giám đốc miền. Giám đốc và Giám đốc miền tính ở Đợt 1 nhưng dự cả 2 ngày.'));
       box.appendChild(el('h3','','Theo siêu thị'));
-      box.appendChild(table(['Siêu thị','Đợt 1','Đợt 2','Xe','Đã đổi'], o.stores.map(function(s){return [s.store,s.d1,s.d2,s.xe||'-',s.swaps]})));
+      o.stores.forEach(function(s){
+        var r=el('div','srow'); r.appendChild(el('span','a',s.store));
+        var g=el('div','g'), b=el('div','ovbar'), f=el('i'); f.style.width=Math.round(100*s.d1/Math.max(1,s.d1+s.d2))+'%'; b.appendChild(f); g.appendChild(b); r.appendChild(g);
+        r.appendChild(el('span','c',s.d1+' / '+s.d2+(s.swaps?' · đổi '+s.swaps:''))); box.appendChild(r);
+      });
+      box.appendChild(el('div','note','Thanh đỏ là Đợt 1, vàng là Đợt 2. Số bên phải: Đợt 1 / Đợt 2 và số lượt đã đổi.'));
       box.appendChild(el('h3','','Theo nhóm chức danh'));
       var gr=[]; o.groups.forEach(function(g){var v=o.byGroup[g]; if(v) gr.push([g,v.d1,v.d2])});
       box.appendChild(table(['Nhóm','Đợt 1','Đợt 2'], gr));
@@ -191,7 +216,7 @@ h3{font-size:.95rem;margin:14px 0 6px}
         xb.appendChild(s); xb.appendChild(el('br'));
       });
       box.appendChild(xb);
-      box.appendChild(el('div','note','Trang này chỉ hiện số liệu tổng hợp. Danh sách tên từng người xem ở tab Theo siêu thị (cần mã của siêu thị).'));
+      box.appendChild(el('div','note','Số liệu tổng hợp chỉ dành cho admin.'));
     }).catch(function(e){ clear(box); box.appendChild(el('div','msg err',e.message)); });
   }
 
@@ -273,25 +298,25 @@ h3{font-size:.95rem;margin:14px 0 6px}
   }
 
   $('loginBtn').addEventListener('click', function(){
-    var sel=$('store').value; state.code=$('code').value.trim().toUpperCase(); state.admin=false; $('adminStore').classList.add('hide');
+    var sel=$('store').value; state.code=$('code').value.trim().toUpperCase(); state.admin=false; $('adminStore').classList.add('hide'); setOv(false); $('ovBtn').classList.add('hide');
     if(!state.code){ show($('loginMsg'),'err','Vui lòng nhập mã truy cập.'); return; }
     show($('loginMsg'),'warn','Đang kiểm tra...'); $('loginBtn').disabled=true;
     var first = (sel==='admin')
       ? call(q('store=admin&code='+encodeURIComponent(state.code))).then(function(j){
           state.admin=true; var ad=$('adminStore'); clear(ad);
           j.stores.forEach(function(n){var o=el('option','',n); o.value=n; ad.appendChild(o)});
-          ad.classList.remove('hide'); state.store=j.stores[0]; ad.value=state.store;
+          ad.classList.remove('hide'); $('ovBtn').classList.remove('hide'); state.store=j.stores[0]; ad.value=state.store;
         })
       : Promise.resolve().then(function(){ state.store=sel; });
     first.then(load).then(function(){ show($('loginMsg'),'',''); })
       .catch(function(e){ show($('loginMsg'),'err',e.message); })
       .then(function(){ $('loginBtn').disabled=false; });
   });
-  $('adminStore').addEventListener('change', function(){ state.store=$('adminStore').value; show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
+  $('adminStore').addEventListener('change', function(){ setOv(false); state.store=$('adminStore').value; show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
   $('code').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
   $('reloadBtn').addEventListener('click', function(){ show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
   $('logoutBtn').addEventListener('click', function(){
-    state.code=''; state.admin=false; $('adminStore').classList.add('hide'); $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
+    state.code=''; state.admin=false; setOv(false); $('ovBtn').classList.add('hide'); $('adminStore').classList.add('hide'); $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
   });
   $('swapBtn').addEventListener('click', function(){
     var a=find(state.a), b=find(state.b); if(!a||!b) return;
@@ -306,7 +331,6 @@ h3{font-size:.95rem;margin:14px 0 6px}
       .then(function(){ state.busy=false; updateBar(); });
   });
 
-  loadOverview();
 })();
 </script>
 </body>
