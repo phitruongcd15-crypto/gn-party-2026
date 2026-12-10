@@ -28,7 +28,8 @@ function lockReason_(row) {
   return '';
 }
 
-function isLocked_(nowMs, lockAtMs) { return nowMs > lockAtMs; }
+var IS_ADMIN = false; // chỉ bật khi nhập đúng mật khẩu ADMIN (lưu trong tab Mã siêu thị, không nằm trong code)
+function isLocked_(nowMs, lockAtMs) { return !IS_ADMIN && nowMs > lockAtMs; }
 
 /** Kiểm tra một yêu cầu đổi. rows: mảng object. Trả {ok, error, a, b} (a = người Đợt 1, b = người Đợt 2). */
 function validateSwap_(rows, store, id1, id2, nowMs, lockAtMs) {
@@ -103,7 +104,9 @@ function checkCode_(store, code) {
   var ok = false;
   code = str_(code).toUpperCase();
   for (var i = 1; i < vals.length; i++) {
-    if (str_(vals[i][0]) === store && code && str_(vals[i][1]).toUpperCase() === code) ok = true;
+    if (!code || str_(vals[i][1]).toUpperCase() !== code) continue;
+    if (str_(vals[i][0]) === store) ok = true;
+    if (str_(vals[i][0]) === 'ADMIN') { ok = true; IS_ADMIN = true; }
   }
   if (!ok) {
     cache.put(key, String(Number(cache.get(key) || 0) + 1), FAIL_WINDOW_SEC);
@@ -181,15 +184,37 @@ function buildOverview_() {
   return o;
 }
 
+// Tra cứu cá nhân: chỉ trả về thông tin của đúng 1 người theo Mã NV (không liệt kê danh sách).
+function lookup_(ma) {
+  ma = str_(ma).replace(/\s+/g, '');
+  if (!/^\d{3,10}$/.test(ma)) return { ok: false, error: 'Mã nhân viên chỉ gồm chữ số (3-10 số).' };
+  var t = readTable_(ss_().getSheetByName(SHEET_DATA));
+  for (var i = 0; i < t.rows.length; i++) {
+    var r = t.rows[i];
+    if (str_(r['Mã NV']) === ma) {
+      return { ok: true, p: {
+        maNV: ma, hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
+        dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), loaiXe: str_(r['Loại xe']),
+        vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm'])
+      } };
+    }
+  }
+  return { ok: false, error: 'Không tìm thấy mã nhân viên này. Kiểm tra lại hoặc hỏi quản lý siêu thị.' };
+}
+
 // ===================== WEB APP =====================
 function doGet(e) {
+  IS_ADMIN = false;
   try {
     var p = (e && e.parameter) || {};
     if (p.action === 'overview') return json_(buildOverview_());
+    if (p.action === 'lookup') return json_(lookup_(p.ma));
     if (!p.store) return json_({ ok: true, stores: storeList_() });
     var store = str_(p.store);
+    if (store.toLowerCase() === 'admin') store = 'ADMIN';
     var err = checkCode_(store, p.code);
     if (err) return json_({ ok: false, error: err });
+    if (store === 'ADMIN') return json_({ ok: true, admin: true, stores: storeList_() });
     return json_(buildView_(store));
   } catch (ex) {
     return json_({ ok: false, error: 'Lỗi hệ thống: ' + ex.message });
@@ -197,6 +222,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  IS_ADMIN = false;
   var lock = LockService.getScriptLock();
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
