@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GN Party 2026 - Đổi đợt tham dự</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f8;color:#1c2630;line-height:1.4}
+header{background:#0b6b3a;color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:1.15rem}header p{margin:4px 0 0;font-size:.85rem;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+label{display:block;font-weight:600;margin:8px 0 4px}
+select,input[type=text],input[type=password]{width:100%;padding:11px;font-size:1rem;border:1px solid #b9c3cc;border-radius:8px;background:#fff}
+button{font-size:1rem;padding:11px 18px;border:0;border-radius:8px;background:#0b6b3a;color:#fff;cursor:pointer}
+button.sec{background:#e3e8ec;color:#1c2630}
+button:disabled{background:#aab5bd;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:.95rem}
+.err{background:#fde8e8;color:#9b1c1c}.ok{background:#e1f5e8;color:#0b5a30}.warn{background:#fff4d6;color:#7a5200}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.col h2{font-size:1rem;margin:0 0 8px;padding:8px 10px;background:#e8f3ec;border-radius:8px}
+.p{display:flex;gap:8px;align-items:flex-start;padding:8px;border-bottom:1px solid #edf0f2;border-radius:6px}
+.p.sel{background:#d8f0e0}.p.lock{background:#f6f6f6;color:#6b7782}
+.p input{margin-top:4px;width:20px;height:20px;flex:none}
+.p .n{font-weight:600}.p .s{font-size:.82rem;color:#55616c}
+.tag{display:inline-block;font-size:.75rem;background:#e3e8ec;border-radius:10px;padding:1px 8px;margin-right:4px}
+.bar{position:sticky;bottom:0;background:#fff;border-top:2px solid #0b6b3a;padding:10px 12px;margin:0 -12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar .t{flex:1;min-width:200px;font-size:.95rem}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>GN Party WinMart Tây Bắc Bộ - Đổi đợt tham dự</h1>
+  <p>Đợt 1: 16/12/2026 &middot; Đợt 2: 17/12/2026</p>
+</header>
+<main>
+  <section class="card" id="loginCard">
+    <label for="store">Siêu thị</label>
+    <select id="store"></select>
+    <label for="code">Mã truy cập (6 ký tự do Ban tổ chức cấp)</label>
+    <input id="code" type="password" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Ví dụ: ABC123">
+    <div class="row" style="margin-top:12px"><button id="loginBtn">Vào</button></div>
+    <div id="loginMsg"></div>
+  </section>
+
+  <section id="app" class="hide">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong id="storeName"></strong>
+        <span class="row"><button class="sec" id="reloadBtn">Tải lại</button><button class="sec" id="logoutBtn">Thoát</button></span>
+      </div>
+      <div id="status"></div>
+      <div class="msg warn" style="font-size:.85rem">
+        Đổi 2 người cùng siêu thị (1 người Đợt 1, 1 người Đợt 2): hai người đổi đợt, ngày, bàn cho nhau; xe giữ nguyên.
+        Giám đốc, lãnh đạo, Trưởng xe và Phó xe không tự đổi được, vui lòng liên hệ Ban tổ chức.
+      </div>
+      <div id="appMsg"></div>
+    </div>
+    <div class="cols">
+      <div class="col card"><h2 id="h1"></h2><div id="list1"></div></div>
+      <div class="col card"><h2 id="h2"></h2><div id="list2"></div></div>
+    </div>
+    <div class="bar" id="bar">
+      <div class="t" id="pickText">Chọn 1 người ở Đợt 1 và 1 người ở Đợt 2.</div>
+      <button id="swapBtn" disabled>Đổi</button>
+    </div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script>
+(function(){
+  var C = window.GN_CONFIG || {};
+  var $ = function(id){return document.getElementById(id)};
+  var state = {store:'', code:'', rows:[], locked:false, a:null, b:null, busy:false};
+
+  function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e}
+  function show(box, cls, text){box.textContent=''; if(text){var d=el('div','msg '+cls,text); box.appendChild(d)}}
+
+  // Danh sách siêu thị
+  (C.STORES||[]).forEach(function(s){var o=el('option','',s); o.value=s; $('store').appendChild(o)});
+
+  function configured(){return C.API_URL && /^https?:\/\//.test(C.API_URL)}
+
+  function call(opts){
+    if(!configured()) return Promise.reject(new Error('Trang chưa được cấu hình đường dẫn máy chủ (config.js). Liên hệ Ban tổ chức.'));
+    return fetch(opts.url, opts.init).then(function(r){return r.json()}).catch(function(){
+      throw new Error('Không kết nối được máy chủ. Kiểm tra mạng và thử lại.');
+    }).then(function(j){ if(!j || !j.ok) throw new Error((j && j.error) || 'Có lỗi xảy ra.'); return j; });
+  }
+  function load(){
+    var u = C.API_URL + (C.API_URL.indexOf('?')<0?'?':'&') + 'store=' + encodeURIComponent(state.store) + '&code=' + encodeURIComponent(state.code);
+    return call({url:u, init:{method:'GET'}}).then(apply);
+  }
+  function apply(j){
+    state.rows = j.rows; state.locked = j.locked; state.a = null; state.b = null;
+    $('loginCard').classList.add('hide'); $('app').classList.remove('hide');
+    $('storeName').textContent = 'Siêu thị ' + j.store;
+    var st = $('status'); st.textContent='';
+    if(j.locked){ st.appendChild(el('div','msg warn','Đã hết hạn đổi (' + fmtLock(j.lockAt) + '). Trang chỉ để xem.')); }
+    else { st.appendChild(el('div','msg ok','Được đổi đến ' + fmtLock(j.lockAt) + '.')); }
+    render();
+  }
+  function fmtLock(iso){
+    var m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(iso||''); return m ? m[4]+':'+m[5]+' ngày '+m[3]+'/'+m[2]+'/'+m[1] : iso;
+  }
+  function byDot(d){return state.rows.filter(function(r){return r.dot===d})}
+  function render(){
+    ['Đợt 1','Đợt 2'].forEach(function(d,i){
+      var rows = byDot(d), box = $('list'+(i+1));
+      $('h'+(i+1)).textContent = d + ' - ' + (rows[0]?rows[0].ngay:(i?'17/12/2026':'16/12/2026')) + ' (' + rows.length + ' người)';
+      box.textContent = '';
+      rows.forEach(function(r){ box.appendChild(person(r, i+1)); });
+    });
+    updateBar();
+  }
+  function person(r, g){
+    var picked = (g===1 ? state.a : state.b) === r.maNV;
+    var d = el('label','p' + (r.swappable?'':' lock') + (picked?' sel':''));
+    var inp = document.createElement('input'); inp.type='radio'; inp.name='g'+g; inp.disabled = !r.swappable; inp.checked = picked;
+    inp.addEventListener('change', function(){ if(g===1) state.a=r.maNV; else state.b=r.maNV; render(); });
+    d.appendChild(inp);
+    var t = el('div');
+    t.appendChild(el('div','n', r.hoTen));
+    t.appendChild(el('div','s', 'Mã NV ' + r.maNV + ' · ' + r.chucDanh));
+    var tags = el('div','s');
+    tags.appendChild(el('span','tag', r.maXe + (r.loaiXe && r.loaiXe!=='Tự đi' ? ' (' + r.loaiXe + ')' : '')));
+    tags.appendChild(el('span','tag', 'Bàn ' + r.ban));
+    if(r.vaiTro) tags.appendChild(el('span','tag', r.vaiTro));
+    t.appendChild(tags);
+    t.appendChild(el('div','s', r.tenBan));
+    if(!r.swappable && r.lockReason) t.appendChild(el('div','s', 'Khóa: ' + r.lockReason));
+    d.appendChild(t);
+    return d;
+  }
+  function find(id){return state.rows.filter(function(r){return r.maNV===id})[0]}
+  function updateBar(){
+    var a=find(state.a), b=find(state.b), t=$('pickText'), btn=$('swapBtn');
+    if(state.locked){ t.textContent='Đã hết hạn đổi.'; btn.disabled=true; return; }
+    if(a&&b){ t.textContent = a.hoTen + ' (Đợt 1) ⇄ ' + b.hoTen + ' (Đợt 2)'; btn.disabled = state.busy; }
+    else { t.textContent='Chọn 1 người ở Đợt 1 và 1 người ở Đợt 2.'; btn.disabled=true; }
+  }
+
+  $('loginBtn').addEventListener('click', function(){
+    state.store = $('store').value; state.code = $('code').value.trim().toUpperCase();
+    if(!state.code){ show($('loginMsg'),'err','Vui lòng nhập mã truy cập.'); return; }
+    show($('loginMsg'),'warn','Đang kiểm tra...');
+    $('loginBtn').disabled = true;
+    load().then(function(){ show($('loginMsg'),'',''); try{sessionStorage.setItem('gn_s', state.store); sessionStorage.setItem('gn_c', state.code);}catch(e){} })
+      .catch(function(e){ show($('loginMsg'),'err',e.message); })
+      .then(function(){ $('loginBtn').disabled=false; });
+  });
+  $('code').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
+  $('reloadBtn').addEventListener('click', function(){ show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
+  $('logoutBtn').addEventListener('click', function(){
+    state.code=''; try{sessionStorage.clear()}catch(e){}
+    $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
+  });
+  $('swapBtn').addEventListener('click', function(){
+    var a=find(state.a), b=find(state.b); if(!a||!b) return;
+    var ok = window.confirm('Xác nhận đổi?\n\n' + a.hoTen + ': Đợt 1 → Đợt 2 (' + b.ngay + ')\n' + b.hoTen + ': Đợt 2 → Đợt 1 (' + a.ngay + ')\n\nHai người sẽ đổi bàn cho nhau, xe giữ nguyên.');
+    if(!ok) return;
+    state.busy = true; updateBar(); show($('appMsg'),'warn','Đang đổi...');
+    call({url:C.API_URL, init:{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body: JSON.stringify({store:state.store, code:state.code, a:a.maNV, b:b.maNV})}})
+      .then(function(j){ apply(j); show($('appMsg'),'ok', j.message || 'Đã đổi thành công.'); })
+      .catch(function(e){ show($('appMsg'),'err', e.message); return load().catch(function(){}); })
+      .then(function(){ state.busy=false; updateBar(); });
+  });
+})();
+</script>
+</body>
+</html>
