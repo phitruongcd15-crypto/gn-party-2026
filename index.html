@@ -58,9 +58,20 @@ h3{font-size:.95rem;margin:14px 0 6px}
   <p>Đợt 1: 16/12/2026 &middot; Đợt 2: 17/12/2026 &middot; Lưng Đồi Camping, Thanh Thủy</p>
 </header>
 <main>
-  <div class="tabs"><button id="tabBtnOv" class="on">Tổng quan</button><button id="tabBtnSt">Theo siêu thị</button></div>
+  <div class="tabs"><button id="tabBtnMe" class="on">Của tôi</button><button id="tabBtnOv">Tổng quan</button><button id="tabBtnSt">Theo siêu thị</button></div>
 
-  <section id="tabOv">
+  <section id="tabMe">
+    <div class="card">
+      <h3 style="margin-top:0">Tra cứu thông tin của bạn</h3>
+      <label class="f" for="maNV">Mã nhân viên</label>
+      <input id="maNV" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Ví dụ: 6012345">
+      <div class="row" style="margin-top:12px"><button id="meBtn">Xem thông tin</button></div>
+      <div id="meOut"></div>
+      <div class="note">Muốn đổi đợt? Nhờ Giám đốc hoặc hành chính siêu thị của bạn đổi giúp (chỉ đổi được với người cùng siêu thị).</div>
+    </div>
+  </section>
+
+  <section id="tabOv" class="hide">
     <div id="ovBody" class="card">Đang tải...</div>
   </section>
 
@@ -78,6 +89,7 @@ h3{font-size:.95rem;margin:14px 0 6px}
       <div class="card">
         <div class="row" style="justify-content:space-between">
           <strong id="storeName"></strong>
+          <select id="adminStore" class="hide" style="width:auto;margin:0"></select>
           <span class="row"><button class="sec" id="reloadBtn">Tải lại</button><button class="sec" id="logoutBtn">Thoát</button></span>
         </div>
         <div id="status"></div>
@@ -122,12 +134,33 @@ h3{font-size:.95rem;margin:14px 0 6px}
 
   // ---------- tabs
   function tab(which){
+    $('tabMe').classList.toggle('hide', which!=='me'); $('tabBtnMe').classList.toggle('on', which==='me');
     $('tabOv').classList.toggle('hide', which!=='ov'); $('tabSt').classList.toggle('hide', which!=='st');
     $('tabBtnOv').classList.toggle('on', which==='ov'); $('tabBtnSt').classList.toggle('on', which==='st');
     if(which==='ov') loadOverview();
   }
+  $('tabBtnMe').addEventListener('click', function(){tab('me')});
   $('tabBtnOv').addEventListener('click', function(){tab('ov')});
   $('tabBtnSt').addEventListener('click', function(){tab('st')});
+
+  // ---------- của tôi
+  function lookupMe(){
+    var out=$('meOut'), ma=$('maNV').value.replace(/\s+/g,'');
+    if(!ma){show(out,'warn','Vui lòng nhập mã nhân viên.');return}
+    show(out,'ok','Đang tra cứu...');
+    call(q('action=lookup&ma='+encodeURIComponent(ma))).then(function(j){
+      var p=j.p; clear(out);
+      var c=el('div','card'); c.style.border='2px solid #0f6e3b'; c.style.marginTop='12px';
+      c.appendChild(el('h3','',p.hoTen)); c.style.paddingTop='6px';
+      var lines=[['Mã NV',p.maNV],['Chức danh',p.chucDanh],['Siêu thị',p.sieuThi],['Đợt tham dự',p.dot+' ('+p.ngay+')'],
+        ['Xe',p.maXe+(p.loaiXe?' · '+p.loaiXe:'')],['Vai trò trên xe',p.vaiTro||'Thành viên'],['Bàn tiệc',p.ban?('Bàn '+p.ban):'-'],['Chi tiết bàn',p.tenBan||'-']];
+      lines.forEach(function(l){var d=el('div'); d.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eee';
+        var a=el('span','',l[0]); a.style.color='#667'; var b=el('b','',l[1]); b.style.textAlign='right'; d.appendChild(a); d.appendChild(b); c.appendChild(d)});
+      out.appendChild(c);
+    }).catch(function(e){show(out,'err',e.message)});
+  }
+  $('meBtn').addEventListener('click', lookupMe);
+  $('maNV').addEventListener('keydown', function(e){if(e.key==='Enter')lookupMe()});
 
   // ---------- tổng quan
   function metric(box, val, label){var m=el('div','m'); m.appendChild(el('b','',String(val))); m.appendChild(el('span','',label)); box.appendChild(m)}
@@ -164,6 +197,7 @@ h3{font-size:.95rem;margin:14px 0 6px}
 
   // ---------- theo siêu thị
   (C.STORES||[]).forEach(function(s){var o=el('option','',s); o.value=s; $('store').appendChild(o)});
+  (function(){var o=el('option','','admin (quản trị)'); o.value='admin'; $('store').appendChild(o)})();
 
   function load(){
     return call(q('store='+encodeURIComponent(state.store)+'&code='+encodeURIComponent(state.code))).then(apply);
@@ -239,17 +273,25 @@ h3{font-size:.95rem;margin:14px 0 6px}
   }
 
   $('loginBtn').addEventListener('click', function(){
-    state.store=$('store').value; state.code=$('code').value.trim().toUpperCase();
+    var sel=$('store').value; state.code=$('code').value.trim().toUpperCase(); state.admin=false; $('adminStore').classList.add('hide');
     if(!state.code){ show($('loginMsg'),'err','Vui lòng nhập mã truy cập.'); return; }
     show($('loginMsg'),'warn','Đang kiểm tra...'); $('loginBtn').disabled=true;
-    load().then(function(){ show($('loginMsg'),'',''); })
+    var first = (sel==='admin')
+      ? call(q('store=admin&code='+encodeURIComponent(state.code))).then(function(j){
+          state.admin=true; var ad=$('adminStore'); clear(ad);
+          j.stores.forEach(function(n){var o=el('option','',n); o.value=n; ad.appendChild(o)});
+          ad.classList.remove('hide'); state.store=j.stores[0]; ad.value=state.store;
+        })
+      : Promise.resolve().then(function(){ state.store=sel; });
+    first.then(load).then(function(){ show($('loginMsg'),'',''); })
       .catch(function(e){ show($('loginMsg'),'err',e.message); })
       .then(function(){ $('loginBtn').disabled=false; });
   });
+  $('adminStore').addEventListener('change', function(){ state.store=$('adminStore').value; show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
   $('code').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
   $('reloadBtn').addEventListener('click', function(){ show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
   $('logoutBtn').addEventListener('click', function(){
-    state.code=''; $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
+    state.code=''; state.admin=false; $('adminStore').classList.add('hide'); $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
   });
   $('swapBtn').addEventListener('click', function(){
     var a=find(state.a), b=find(state.b); if(!a||!b) return;
