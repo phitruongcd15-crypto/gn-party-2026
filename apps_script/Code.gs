@@ -1,5 +1,5 @@
 /**
- * GN Party WinMart Tây Bắc Bộ - Đổi đợt giữa 2 ngày (16/12 và 17/12/2026)
+ * YEP WinMart Tây Bắc Bộ - Đổi đợt giữa 2 ngày (16/12 và 17/12/2026)
  * Dán toàn bộ file này vào Extensions > Apps Script của Google Sheet, rồi Deploy > New deployment > Web app.
  * Mã siêu thị CHỈ nằm trong tab ẩn "Mã siêu thị" của Sheet, không nằm trong file này.
  */
@@ -207,7 +207,11 @@ function doGet(e) {
   IS_ADMIN = false;
   try {
     var p = (e && e.parameter) || {};
-    if (p.action === 'overview') return json_(buildOverview_());
+    if (p.action === 'overview') {
+      var e0 = checkCode_('ADMIN', p.code);
+      if (e0) return json_({ ok: false, error: e0 });
+      return json_(buildOverview_());
+    }
     if (p.action === 'lookup') return json_(lookup_(p.ma));
     if (!p.store) return json_({ ok: true, stores: storeList_() });
     var store = str_(p.store);
