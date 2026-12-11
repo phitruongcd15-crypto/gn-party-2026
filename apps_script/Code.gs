@@ -14,9 +14,16 @@ var TZ = 'Asia/Ho_Chi_Minh';
 var MAX_FAILS = 10;          // số lần nhập sai mã tối đa
 var FAIL_WINDOW_SEC = 600;   // trong 10 phút
 var SWAP_FIELDS = ['Đợt đi', 'Ngày', 'Bàn', 'Tên bàn', 'Vai trò xe']; // 2 người đổi cho nhau các cột này (vai trò xe đi theo chỗ ngồi; Mã xe giữ nguyên vì cùng siêu thị thì cùng xe)
-var LOG_HEADERS = ['Thời gian', 'Siêu thị', 'Mã NV (1)', 'Họ tên (1)', 'Đợt trước (1)', 'Đợt sau (1)', 'Bàn trước (1)', 'Bàn sau (1)',
+var SHEET_SUM = 'Tổng hợp đổi';
+var SHEET_XN = 'Theo dõi xác nhận';
+var DATA_EXTRA = ['Tên ban đầu', 'Ghi chú thay', 'Xác nhận', 'Thời gian xác nhận']; // 2 cột tự thêm cuối tab Danh sách khi có người đổi tên
+var DOT_NGAY = { 'Đợt 1': '16/12', 'Đợt 2': '17/12' };
+var NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’\-]{1,59}$/u; // chỉ chữ, khoảng trắng, dấu chấm, gạch nối, nháy; 2-60 ký tự
+var LOG_HEADERS = ['Mã giao dịch', 'Thời gian', 'Loại', 'Siêu thị', 'Người thực hiện',
+  'Mã NV (1)', 'Họ tên (1)', 'Đợt trước (1)', 'Đợt sau (1)', 'Bàn trước (1)', 'Bàn sau (1)',
   'Mã NV (2)', 'Họ tên (2)', 'Đợt trước (2)', 'Đợt sau (2)', 'Bàn trước (2)', 'Bàn sau (2)',
-  'Vai trò trước (1)', 'Vai trò sau (1)', 'Vai trò trước (2)', 'Vai trò sau (2)'];
+  'Vai trò trước (1)', 'Vai trò sau (1)', 'Vai trò trước (2)', 'Vai trò sau (2)',
+  'Tên cũ', 'Tên mới', 'Ghi chú', 'Trạng thái'];
 var GROUPS = ['Giám đốc', 'Giám sát & Trưởng ngành hàng', 'Ngành hàng', 'Thu ngân & DVKH', 'Thợ nghề', 'Khác (kỹ thuật, đặt hàng, QA...)'];
 
 // ===================== HÀM THUẦN (test được bằng Node) =====================
@@ -56,6 +63,28 @@ function validateSwap_(rows, store, id1, id2, nowMs, lockAtMs) {
   return d1 === 'Đợt 1' ? { ok: true, a: p1, b: p2 } : { ok: true, a: p2, b: p1 };
 }
 
+/** Chuẩn hóa tên: gộp khoảng trắng. */
+function cleanName_(v) { return str_(v).replace(/\s+/g, ' '); }
+
+/** Kiểm tra yêu cầu đổi tên thay thế. Trả {ok, error, p, name, note}. */
+function validateRename_(rows, store, id, newName, note, nowMs, lockAtMs) {
+  if (isLocked_(nowMs, lockAtMs)) return { ok: false, error: 'Đã quá hạn đổi. Trang chỉ còn chế độ xem.' };
+  id = str_(id);
+  if (!id) return { ok: false, error: 'Chưa chọn người cần đổi tên.' };
+  var p = null;
+  for (var i = 0; i < rows.length; i++) if (str_(rows[i]['Mã NV']) === id) { p = rows[i]; break; }
+  if (!p) return { ok: false, error: 'Không tìm thấy nhân viên.' };
+  if (str_(p['Siêu thị']) !== store) return { ok: false, error: 'Chỉ được đổi tên nhân viên của siêu thị mình.' };
+  var r = IS_ADMIN ? '' : lockReason_(p);
+  if (r) return { ok: false, error: str_(p['Họ tên']) + ': ' + r + '.' };
+  var name = cleanName_(newName);
+  if (!NAME_RE.test(name)) return { ok: false, error: 'Tên mới chỉ gồm chữ cái và khoảng trắng, từ 2 đến 60 ký tự.' };
+  if (name === str_(p['Họ tên'])) return { ok: false, error: 'Tên mới trùng tên hiện tại.' };
+  var nt = str_(note).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ');
+  if (nt.length > 100) return { ok: false, error: 'Ghi chú tối đa 100 ký tự.' };
+  return { ok: true, p: p, name: name, note: nt };
+}
+
 /** Hoán đổi các cột SWAP_FIELDS giữa hai object (thay đổi tại chỗ). Mã xe, Loại xe giữ nguyên. */
 function applySwap_(a, b) {
   for (var i = 0; i < SWAP_FIELDS.length; i++) {
@@ -70,7 +99,11 @@ function viewRow_(row, locked) {
     maNV: str_(row['Mã NV']), hoTen: str_(row['Họ tên']), chucDanh: str_(row['Chức danh']),
     dot: str_(row['Đợt đi']), ngay: str_(row['Ngày']), maXe: str_(row['Mã xe']), loaiXe: str_(row['Loại xe']),
     vaiTro: str_(row['Vai trò xe']), nhomCD: str_(row['Nhóm chức danh']), ban: str_(row['Bàn']), tenBan: str_(row['Tên bàn']), nhom: str_(row['Nhóm']),
-    swappable: !reason && !locked, lockReason: reason
+    swappable: !reason && !locked, lockReason: reason,
+    renamable: !locked && (!reason || IS_ADMIN),
+    goc: str_(row['Tên ban đầu']), ghiChu: str_(row['Ghi chú thay']),
+    xacNhan: str_(row['Xác nhận']) === 'Đã xác nhận',
+    daThay: !!str_(row['Tên ban đầu']) && str_(row['Tên ban đầu']) !== str_(row['Họ tên'])
   };
 }
 
@@ -154,12 +187,15 @@ function buildView_(store) {
 function buildOverview_() {
   var lockMs = new Date(LOCK_AT).getTime();
   var t = readTable_(ss_().getSheetByName(SHEET_DATA)), rows = t.rows;
-  var o = { ok: true, locked: isLocked_(Date.now(), lockMs), lockAt: LOCK_AT, groups: GROUPS, total: rows.length, nv: 0, gd: 0, lanhdao: 0, dot1: 0, dot2: 0, stores: [], byGroup: {}, buses: [] };
+  var o = { xn: 0, ok: true, locked: isLocked_(Date.now(), lockMs), lockAt: LOCK_AT, groups: GROUPS, total: rows.length, nv: 0, gd: 0, lanhdao: 0, dot1: 0, dot2: 0, stores: [], byGroup: {}, buses: [] };
   var st = {}, bus = {}, order = [];
-  var swaps = {};
+  var swaps = {}, renames = {};
   var log = ss_().getSheetByName(SHEET_LOG);
   if (log && log.getLastRow() > 1) {
-    log.getRange(2, 2, log.getLastRow() - 1, 1).getValues().forEach(function (r) { var k = str_(r[0]); swaps[k] = (swaps[k] || 0) + 1; });
+    log.getRange(2, 3, log.getLastRow() - 1, 2).getValues().forEach(function (r) {
+      var k = str_(r[1]);
+      if (str_(r[0]) === 'Đổi tên') renames[k] = (renames[k] || 0) + 1; else swaps[k] = (swaps[k] || 0) + 1;
+    });
   }
   rows.forEach(function (r) {
     var nhom = str_(r['Nhóm']), dot = str_(r['Đợt đi']), s = str_(r['Siêu thị']), g = str_(r['Nhóm chức danh']), xe = str_(r['Mã xe']), vt = str_(r['Vai trò xe']);
@@ -167,8 +203,10 @@ function buildOverview_() {
     if (dot === 'Đợt 1') o.dot1++; else if (dot === 'Đợt 2') o.dot2++;
     if (!o.byGroup[g]) o.byGroup[g] = { d1: 0, d2: 0 };
     if (dot === 'Đợt 1') o.byGroup[g].d1++; else if (dot === 'Đợt 2') o.byGroup[g].d2++;
+    var daXN = str_(r['Xác nhận']) === 'Đã xác nhận'; if (daXN) o.xn++;
     if (nhom === 'Lãnh đạo') return;
-    if (!st[s]) { st[s] = { store: s, d1: 0, d2: 0, xe: '', swaps: swaps[s] || 0 }; order.push(s); }
+    if (!st[s]) { st[s] = { store: s, d1: 0, d2: 0, xe: '', xn: 0, swaps: swaps[s] || 0, renames: renames[s] || 0 }; order.push(s); }
+    if (daXN) st[s].xn++;
     if (dot === 'Đợt 1') st[s].d1++; else if (dot === 'Đợt 2') st[s].d2++;
     if (nhom === 'Nhân viên' && xe) st[s].xe = xe;
     if (xe && xe.charAt(0) === 'X') {
@@ -195,7 +233,8 @@ function lookup_(ma) {
       return { ok: true, p: {
         maNV: ma, hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
         dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), loaiXe: str_(r['Loại xe']),
-        vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm'])
+        vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm']),
+        xacNhan: str_(r['Xác nhận']) === 'Đã xác nhận', thoiGianXN: str_(r['Thời gian xác nhận'])
       } };
     }
   }
@@ -231,41 +270,18 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var store = str_(body.store);
+    if (body.action === 'confirm') {
+      if (!lock.tryLock(20000)) return json_({ ok: false, error: 'Hệ thống đang bận, vui lòng thử lại sau vài giây.' });
+      return json_(doConfirm_(body.ma));
+    }
     var err = checkCode_(store, body.code);
     if (err) return json_({ ok: false, error: err });
     if (!lock.tryLock(20000)) return json_({ ok: false, error: 'Hệ thống đang bận, vui lòng thử lại sau vài giây.' });
     var sh = ss_().getSheetByName(SHEET_DATA);
+    ensureDataCols_(sh); ensureLog_(); ensureSummary_(); ensureConfirmSheet_();
     var t = readTable_(sh);
-    var v = validateSwap_(t.rows, store, body.a, body.b, Date.now(), new Date(LOCK_AT).getTime());
-    if (!v.ok) return json_({ ok: false, error: v.error });
-    var a = v.a, b = v.b;
-    var before = { a: copy_(a), b: copy_(b) };
-    applySwap_(a, b);
-    var cols = SWAP_FIELDS.map(function (f) { return t.head.indexOf(f) + 1; });
-    [a, b].forEach(function (r) {
-      cols.forEach(function (c, i) {
-        var cell = sh.getRange(r.__row, c);
-        cell.setNumberFormat('@');
-        cell.setValue(r[SWAP_FIELDS[i]]);
-      });
-    });
-    var log = ss_().getSheetByName(SHEET_LOG) || ss_().insertSheet(SHEET_LOG);
-    if (log.getLastRow() === 0) log.appendRow(LOG_HEADERS);
-    log.getRange('C:C').setNumberFormat('@'); log.getRange('I:I').setNumberFormat('@');
-    log.appendRow([
-      Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm:ss'), store,
-      str_(before.a['Mã NV']), str_(before.a['Họ tên']), before.a['Đợt đi'], a['Đợt đi'], before.a['Bàn'], a['Bàn'],
-      str_(before.b['Mã NV']), str_(before.b['Họ tên']), before.b['Đợt đi'], b['Đợt đi'], before.b['Bàn'], b['Bàn'],
-      str_(before.a['Vai trò xe']), str_(a['Vai trò xe']), str_(before.b['Vai trò xe']), str_(b['Vai trò xe'])
-    ]);
-    SpreadsheetApp.flush();
-    var out = buildView_(store);
-    out.message = 'Đã đổi: ' + str_(a['Họ tên']) + ' sang ' + a['Đợt đi'] + ', ' + str_(b['Họ tên']) + ' sang ' + b['Đợt đi'] + '.';
-    [a, b].forEach(function (r) {
-      var nv = str_(r['Vai trò xe']), cu = str_(r === a ? before.a['Vai trò xe'] : before.b['Vai trò xe']);
-      if (nv !== cu) out.message += ' ' + str_(r['Họ tên']) + (nv ? ' nhận vai trò ' + nv + '.' : ' không còn là ' + cu + '.');
-    });
-    return json_(out);
+    if (body.action === 'rename') return json_(doRename_(sh, t, store, body));
+    return json_(doSwap_(sh, t, store, body));
   } catch (ex) {
     return json_({ ok: false, error: 'Lỗi hệ thống: ' + ex.message });
   } finally {
@@ -273,7 +289,199 @@ function doPost(e) {
   }
 }
 
+function nowStr_() { return Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm:ss'); }
+function newId_() {
+  var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = '';
+  for (var i = 0; i < 3; i++) c += A.charAt(Math.floor(Math.random() * A.length));
+  return 'YEP-' + Utilities.formatDate(new Date(), TZ, 'ddMM-HHmmss') + '-' + c;
+}
+function who_() { return IS_ADMIN ? 'Admin' : 'Siêu thị'; }
+
+/** Ghi 1 dòng vào tab Lịch sử đổi. o: object theo tên cột LOG_HEADERS. */
+function logRow_(o) {
+  var log = ss_().getSheetByName(SHEET_LOG);
+  log.appendRow(LOG_HEADERS.map(function (h) { var v = o[h]; return v === undefined || v === null ? '' : v; }));
+}
+
+/** Nhân viên tự xác nhận tham gia bằng Mã NV (không cần mã siêu thị). Chỉ ghi 'Đã xác nhận' + thời gian vào đúng dòng của người đó. */
+function doConfirm_(ma) {
+  ma = str_(ma).replace(/\s+/g, '');
+  if (!/^\d{3,10}$/.test(ma)) return { ok: false, error: 'Mã nhân viên chỉ gồm chữ số (3-10 số).' };
+  var sh = ss_().getSheetByName(SHEET_DATA);
+  ensureDataCols_(sh); ensureConfirmSheet_();
+  var t = readTable_(sh), p = null;
+  for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['Mã NV']) === ma) { p = t.rows[i]; break; }
+  if (!p) return { ok: false, error: 'Không tìm thấy mã nhân viên này.' };
+  var when = str_(p['Thời gian xác nhận']);
+  if (str_(p['Xác nhận']) !== 'Đã xác nhận') {
+    when = nowStr_();
+    var put = function (col, val) { var c = sh.getRange(p.__row, t.head.indexOf(col) + 1); c.setNumberFormat('@'); c.setValue(val); };
+    put('Xác nhận', 'Đã xác nhận'); put('Thời gian xác nhận', when);
+    SpreadsheetApp.flush();
+  }
+  return { ok: true, xacNhan: true, thoiGianXN: when, hoTen: str_(p['Họ tên']) };
+}
+
+function doSwap_(sh, t, store, body) {
+  var v = validateSwap_(t.rows, store, body.a, body.b, Date.now(), new Date(LOCK_AT).getTime());
+  if (!v.ok) return { ok: false, error: v.error };
+  var a = v.a, b = v.b;
+  var before = { a: copy_(a), b: copy_(b) };
+  applySwap_(a, b);
+  var cols = SWAP_FIELDS.map(function (f) { return t.head.indexOf(f) + 1; });
+  [a, b].forEach(function (r) {
+    cols.forEach(function (c, i) {
+      var cell = sh.getRange(r.__row, c);
+      cell.setNumberFormat('@');
+      cell.setValue(r[SWAP_FIELDS[i]]);
+    });
+  });
+  var id = newId_(), when = nowStr_();
+  logRow_({
+    'Mã giao dịch': id, 'Thời gian': when, 'Loại': 'Đổi đợt', 'Siêu thị': store, 'Người thực hiện': who_(),
+    'Mã NV (1)': str_(before.a['Mã NV']), 'Họ tên (1)': str_(before.a['Họ tên']), 'Đợt trước (1)': before.a['Đợt đi'], 'Đợt sau (1)': a['Đợt đi'], 'Bàn trước (1)': before.a['Bàn'], 'Bàn sau (1)': a['Bàn'],
+    'Mã NV (2)': str_(before.b['Mã NV']), 'Họ tên (2)': str_(before.b['Họ tên']), 'Đợt trước (2)': before.b['Đợt đi'], 'Đợt sau (2)': b['Đợt đi'], 'Bàn trước (2)': before.b['Bàn'], 'Bàn sau (2)': b['Bàn'],
+    'Vai trò trước (1)': str_(before.a['Vai trò xe']), 'Vai trò sau (1)': str_(a['Vai trò xe']), 'Vai trò trước (2)': str_(before.b['Vai trò xe']), 'Vai trò sau (2)': str_(b['Vai trò xe']),
+    'Trạng thái': 'Thành công'
+  });
+  SpreadsheetApp.flush();
+  var out = buildView_(store);
+  out.message = 'Đã đổi: ' + str_(a['Họ tên']) + ' sang ' + a['Đợt đi'] + ', ' + str_(b['Họ tên']) + ' sang ' + b['Đợt đi'] + '.';
+  var notes = [];
+  [[a, before.a], [b, before.b]].forEach(function (pr) {
+    var nv = str_(pr[0]['Vai trò xe']), cu = str_(pr[1]['Vai trò xe']);
+    if (nv !== cu) notes.push(str_(pr[0]['Họ tên']) + (nv ? ' nhận vai trò ' + nv + '.' : ' không còn là ' + cu + '.'));
+  });
+  out.message += notes.length ? ' ' + notes.join(' ') : '';
+  out.receipt = { ma: id, loai: 'Đổi đợt', time: when, notes: notes, lines: [
+    str_(before.a['Họ tên']) + ': ' + before.a['Đợt đi'] + ' (' + DOT_NGAY[before.a['Đợt đi']] + ') → ' + a['Đợt đi'] + ' (' + DOT_NGAY[a['Đợt đi']] + '), bàn ' + str_(a['Bàn']),
+    str_(before.b['Họ tên']) + ': ' + before.b['Đợt đi'] + ' (' + DOT_NGAY[before.b['Đợt đi']] + ') → ' + b['Đợt đi'] + ' (' + DOT_NGAY[b['Đợt đi']] + '), bàn ' + str_(b['Bàn'])
+  ] };
+  return out;
+}
+
+function doRename_(sh, t, store, body) {
+  var v = validateRename_(t.rows, store, body.id, body.newName, body.note, Date.now(), new Date(LOCK_AT).getTime());
+  if (!v.ok) return { ok: false, error: v.error };
+  var p = v.p, oldName = str_(p['Họ tên']);
+  var orig = str_(p['Tên ban đầu']) || oldName;
+  function put(col, val) { var c = sh.getRange(p.__row, t.head.indexOf(col) + 1); c.setNumberFormat('@'); c.setValue(val); }
+  put('Tên ban đầu', orig);
+  put('Họ tên', v.name);
+  put('Ghi chú thay', v.note);
+  var id = newId_(), when = nowStr_();
+  logRow_({
+    'Mã giao dịch': id, 'Thời gian': when, 'Loại': 'Đổi tên', 'Siêu thị': store, 'Người thực hiện': who_(),
+    'Mã NV (1)': str_(p['Mã NV']), 'Họ tên (1)': oldName, 'Đợt trước (1)': str_(p['Đợt đi']), 'Đợt sau (1)': str_(p['Đợt đi']), 'Bàn trước (1)': str_(p['Bàn']), 'Bàn sau (1)': str_(p['Bàn']),
+    'Tên cũ': oldName, 'Tên mới': v.name, 'Ghi chú': v.note, 'Trạng thái': 'Thành công'
+  });
+  SpreadsheetApp.flush();
+  var out = buildView_(store);
+  out.message = 'Đã đổi tên: ' + oldName + ' → ' + v.name + '.';
+  out.receipt = { ma: id, loai: 'Đổi tên', time: when, notes: ['Mã NV ' + str_(p['Mã NV']) + ' giữ nguyên.'], lines: [
+    oldName + ' → ' + v.name + ' (' + str_(p['Đợt đi']) + ', bàn ' + str_(p['Bàn']) + ')'
+  ] };
+  return out;
+}
+
 function copy_(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
+
+// ===================== TỰ TẠO CỘT / TAB THEO DÕI =====================
+/** Tab Theo dõi xác nhận: thống kê theo siêu thị + danh sách người CHƯA xác nhận (công thức, tự cập nhật). */
+function ensureConfirmSheet_() {
+  if (ss_().getSheetByName(SHEET_XN)) return;
+  var sh = ss_().insertSheet(SHEET_XN);
+  var d = ss_().getSheetByName(SHEET_DATA);
+  var head = d.getRange(1, 1, 1, d.getLastColumn()).getValues()[0].map(str_);
+  var L = function (h) { return colLetter_(head.indexOf(h) + 1); };
+  var D = "'" + SHEET_DATA + "'!$", cSt = L('Siêu thị'), cXN = L('Xác nhận'), cId = L('Mã NV');
+  sh.appendRow(['Siêu thị', 'Tổng', 'Đã xác nhận', 'Chưa xác nhận', 'Tỷ lệ']);
+  var stores = storeList_(), first = 2;
+  stores.forEach(function (s, i) {
+    var r = first + i;
+    sh.appendRow([s, '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ')',
+      '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ',' + D + cXN + ':$' + cXN + ',"Đã xác nhận")', '=B' + r + '-C' + r, '=IF(B' + r + '=0,0,C' + r + '/B' + r + ')']);
+  });
+  var tr = first + stores.length;
+  sh.appendRow(['TỔNG (cả Văn phòng chính)', '=COUNTA(' + D + cId + ':$' + cId + ')-1', '=COUNTIF(' + D + cXN + ':$' + cXN + ',"Đã xác nhận")', '=B' + tr + '-C' + tr, '=IF(B' + tr + '=0,0,C' + tr + '/B' + tr + ')']);
+  sh.setFrozenRows(1);
+  if (typeof sh.getRange(1, 7).setFormula === 'function') {
+    sh.getRange(1, 7).setValue('DANH SÁCH CHƯA XÁC NHẬN (tự cập nhật)');
+    sh.getRange(2, 7).setFormula('=IFERROR(QUERY(' + "'" + SHEET_DATA + "'!A:AB" + ',"select ' + [L('Mã NV'), L('Họ tên'), L('Chức danh'), L('Siêu thị'), L('Đợt đi')].join(',') +
+      ' where ' + L('Mã NV') + ' is not null and ' + cXN + ' is null order by ' + cSt + ',' + L('Họ tên') + '",1),"Tất cả đã xác nhận")');
+    sh.getRange(2, 5, tr - 1, 1).setNumberFormat('0%');
+  }
+}
+
+function colLetter_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+/** Thêm 2 cột Tên ban đầu / Ghi chú thay vào cuối tab Danh sách nếu chưa có. */
+function ensureDataCols_(sh) {
+  var n = sh.getLastColumn();
+  var head = sh.getRange(1, 1, 1, n).getValues()[0].map(str_);
+  DATA_EXTRA.forEach(function (h) {
+    if (head.indexOf(h) < 0) {
+      n++; head.push(h);
+      sh.getRange(1, n).setValue(h);
+      if (sh.getLastRow() > 1) sh.getRange(2, n, sh.getLastRow() - 1, 1).setNumberFormat('@');
+    }
+  });
+}
+
+/** Tab Lịch sử đổi: tạo mới hoặc cập nhật tiêu đề nếu tab còn trống. */
+function ensureLog_() {
+  var log = ss_().getSheetByName(SHEET_LOG) || ss_().insertSheet(SHEET_LOG);
+  var n = log.getLastRow();
+  if (n === 0) { log.appendRow(LOG_HEADERS); log.setFrozenRows(1); }
+  else if (n === 1 && str_(log.getRange(1, 1).getValues()[0][0]) !== LOG_HEADERS[0]) {
+    LOG_HEADERS.forEach(function (h, i) { log.getRange(1, i + 1).setValue(h); });
+    log.setFrozenRows(1);
+  }
+  ['A:B', 'F:F', 'L:L'].forEach(function (r) { log.getRange(r).setNumberFormat('@'); });
+  return log;
+}
+
+/** Tab Tổng hợp đổi (công thức, tự cập nhật theo Lịch sử đổi). Chỉ tạo khi chưa có. */
+function ensureSummary_() {
+  if (ss_().getSheetByName(SHEET_SUM)) return;
+  var sh = ss_().insertSheet(SHEET_SUM);
+  var d = ss_().getSheetByName(SHEET_DATA);
+  var head = d.getRange(1, 1, 1, d.getLastColumn()).getValues()[0].map(str_);
+  var cSt = colLetter_(head.indexOf('Siêu thị') + 1), cDot = colLetter_(head.indexOf('Đợt đi') + 1);
+  var D = "'" + SHEET_DATA + "'!$", L = "'" + SHEET_LOG + "'!$";
+  sh.appendRow(['Siêu thị', 'Đợt 1 hiện tại', 'Đợt 2 hiện tại', 'Lượt đổi đợt', 'Lượt đổi tên', 'Tổng lượt', 'Lượt hôm nay']);
+  var first = 2, stores = storeList_();
+  stores.forEach(function (s, i) {
+    var r = first + i;
+    sh.appendRow([s,
+      '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ',' + D + cDot + ':$' + cDot + ',"Đợt 1")',
+      '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ',' + D + cDot + ':$' + cDot + ',"Đợt 2")',
+      '=COUNTIFS(' + L + 'D:$D,$A' + r + ',' + L + 'C:$C,"Đổi đợt")',
+      '=COUNTIFS(' + L + 'D:$D,$A' + r + ',' + L + 'C:$C,"Đổi tên")',
+      '=D' + r + '+E' + r,
+      '=COUNTIFS(' + L + 'D:$D,$A' + r + ',' + L + 'B:$B,TEXT(TODAY(),"dd/MM/yyyy")&"*")']);
+  });
+  var last = first + stores.length - 1, tr = last + 1;
+  sh.appendRow(['TỔNG'].concat(['B', 'C', 'D', 'E', 'F', 'G'].map(function (c) { return '=SUM(' + c + first + ':' + c + last + ')'; })));
+  sh.appendRow(['Lần đổi gần nhất', '=IFERROR(INDEX(' + L + 'B:$B,COUNTA(' + L + 'B:$B)),"-")']);
+  sh.appendRow(['']);
+  sh.appendRow(['Theo ngày thực hiện', 'Lượt đổi đợt', 'Lượt đổi tên']);
+  for (var day = 11; day <= 17; day++) {
+    var rr = tr + 4 + (day - 10);
+    sh.appendRow(['=TEXT(DATE(2026,12,' + day + '),"dd/MM/yyyy")',
+      '=COUNTIFS(' + L + 'C:$C,"Đổi đợt",' + L + 'B:$B,$A' + rr + '&"*")',
+      '=COUNTIFS(' + L + 'C:$C,"Đổi tên",' + L + 'B:$B,$A' + rr + '&"*")']);
+  }
+  sh.setFrozenRows(1);
+}
+
+/** Chạy 1 lần trong trình soạn Apps Script sau khi dán code mới: tạo cột, tab Lịch sử đổi và tab Tổng hợp đổi. */
+function capNhat() {
+  ensureDataCols_(ss_().getSheetByName(SHEET_DATA));
+  ensureLog_();
+  ensureSummary_();
+  ensureConfirmSheet_();
+}
 
 // ===================== CÀI ĐẶT (chạy 1 lần) =====================
 /** Tạo các tab còn thiếu, định dạng cột Mã NV là văn bản. Nếu tab "Mã siêu thị" chưa có thì tạo mã ngẫu nhiên mới. */
