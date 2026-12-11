@@ -69,7 +69,22 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .tk2 small{font-size:.72rem;color:var(--mut);display:block}.tk2 b{display:block;font-size:1.5rem;font-weight:600}.tk2 em{font-style:normal;font-size:.74rem;color:#5A4030}
 .ovbar{height:8px;border-radius:4px;background:var(--gold);overflow:hidden;display:flex}.ovbar i{display:block;background:var(--red)}
 .srow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #F0DDBC;font-size:.86rem}.srow:last-child{border:0}
-.srow .a{width:130px;flex:none}.srow .c{width:70px;text-align:right;color:#5A4030;flex:none}.srow .g{flex:1}
+.modal.hide{display:none}
+.modal{position:fixed;inset:0;background:rgba(58,26,16,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.mbox{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:22px 20px 18px;border:2px solid var(--gold2);text-align:center}
+.mbox .ck{width:56px;height:56px;border-radius:50%;background:#E7F3DA;color:#27500A;font-size:30px;line-height:56px;margin:0 auto 10px;font-weight:600}
+.mbox h2{margin:0 0 8px;font-size:1.15rem;color:var(--red)}
+.mbox .ln{background:var(--cream2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.86rem;margin:6px 0;text-align:left}
+.mbox .id{font-size:.78rem;color:var(--mut);margin:10px 0 14px}
+.mbox .id b{color:var(--ink);letter-spacing:.5px}
+.edit{background:none;border:0;color:var(--red);font-size:.78rem;padding:4px 6px;text-decoration:underline;flex:none}
+.tag.moi{background:#FFF1CC;color:#6B4A00;margin-left:4px}.tag.xn{background:#E7F3DA;color:#27500A}
+.rn{border:1.5px solid var(--red);border-radius:12px;padding:12px;margin:6px 0 10px;background:#fff}
+.rn h4{margin:0 0 8px;font-size:.95rem;color:var(--red)}
+.rn .ro{background:var(--cream2);border-radius:8px;padding:8px 10px;font-size:.9rem}
+.cf{margin-top:12px;border-top:2px dashed var(--gold2);padding-top:12px;text-align:center}
+.cf.done{color:#27500A}.cf button{width:100%}
+.srow .a{width:130px;flex:none}.srow .c{width:150px;text-align:right;color:#5A4030;flex:none}.srow .g{flex:1}
 </style>
 </head>
 <body>
@@ -116,7 +131,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
         <div id="dash"></div>
         <div class="msg warn" style="font-size:.85rem">
           Đổi 2 người cùng siêu thị (1 người Đợt 1, 1 người Đợt 2): hai người đổi đợt, ngày, bàn cho nhau, xe giữ nguyên.
-          Vai trò Trưởng xe, Phó xe đi theo chỗ ngồi: ai sang chỗ đó thì nhận vai trò. Giám đốc và khách mời không đổi được.
+          Vai trò Trưởng xe, Phó xe đi theo chỗ ngồi: ai sang chỗ đó thì nhận vai trò. Giám đốc và khách mời không đổi được. Nếu người tham dự đổi thành người khác chưa có trong danh sách, bấm "Đổi tên" ở dòng của người đó.
         </div>
         <div id="appMsg"></div>
       </div>
@@ -131,12 +146,13 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     </section>
   </section>
 </main>
+<div id="modal" class="modal hide" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <script src="config.js"></script>
 <script>
 (function(){
   var C = window.GN_CONFIG || {};
   var $ = function(id){return document.getElementById(id)};
-  var state = {store:'', code:'', rows:[], groups:[], locked:false, a:null, b:null, busy:false};
+  var state = {editing:null, store:'', code:'', rows:[], groups:[], locked:false, a:null, b:null, busy:false};
 
   function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e}
   function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
@@ -151,6 +167,18 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     }).then(function(j){ if(!j || !j.ok) throw new Error((j && j.error) || 'Có lỗi xảy ra.'); return j; });
   }
   function q(params){return C.API_URL + (C.API_URL.indexOf('?')<0?'?':'&') + params}
+
+  function closeModal(){ $('modal').classList.add('hide'); }
+  function showReceipt(rc){
+    var b=$('mbox'); clear(b);
+    b.appendChild(el('div','ck','✓')); b.appendChild(el('h2','','Đã '+(rc.loai==='Đổi tên'?'đổi tên':'đổi đợt')+' thành công'));
+    (rc.lines||[]).forEach(function(l){ b.appendChild(el('div','ln',l)); });
+    (rc.notes||[]).forEach(function(l){ b.appendChild(el('div','ln',l)); });
+    var id=el('div','id','Mã giao dịch: '); id.appendChild(el('b','',rc.ma)); id.appendChild(el('div','',rc.time)); b.appendChild(id);
+    var ok=el('button','','Đóng'); ok.style.width='100%'; ok.addEventListener('click',closeModal); b.appendChild(ok);
+    $('modal').classList.remove('hide');
+  }
+  $('modal').addEventListener('click', function(e){ if(e.target===$('modal')) closeModal(); });
 
   // ---------- tabs
   function tab(which){
@@ -175,6 +203,19 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       x.appendChild(el('small','','Xe')); x.appendChild(el('b','',p.maXe==='Tự di chuyển'?'Tự đi':p.maXe)); x.appendChild(el('em','',(p.loaiXe&&p.maXe!=='Tự di chuyển'?p.loaiXe+' · ':'')+(p.vaiTro||'Thành viên')));
       bn.appendChild(el('small','','Bàn tiệc')); bn.appendChild(el('b','',p.ban?'Bàn '+p.ban:'-')); bn.appendChild(el('em','',p.tenBan||''));
       t2.appendChild(x); t2.appendChild(bn); t.appendChild(t2); out.appendChild(t);
+      var cf=el('div','cf'+(p.xacNhan?' done':''));
+      if(p.xacNhan){ cf.appendChild(el('b','','✓ Bạn đã xác nhận tham gia')); if(p.thoiGianXN) cf.appendChild(el('div','note',p.thoiGianXN)); }
+      else {
+        var cb=el('button','','Xác nhận tham gia'); cf.appendChild(cb);
+        cf.appendChild(el('div','note','Bấm để báo bạn sẽ tham gia đúng đợt đã xếp.'));
+        cb.addEventListener('click', function(){
+          cb.disabled=true; cb.textContent='Đang xác nhận...';
+          call(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'confirm',ma:p.maNV})})
+            .then(function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã xác nhận tham gia')); cf.appendChild(el('div','note',r.thoiGianXN||'')); })
+            .catch(function(e){ cb.disabled=false; cb.textContent='Xác nhận tham gia'; cf.appendChild(el('div','msg err',e.message)); });
+        });
+      }
+      out.appendChild(cf);
     }).catch(function(e){show(out,'err',e.message)});
   }
   function setOv(on){ $('app').classList.toggle('ovmode', on); $('ovBody').classList.toggle('hide', !on); $('ovBtn').textContent=on?'Danh sách':'Tổng quan'; if(on) loadOverview(); }
@@ -196,12 +237,13 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       var m=el('div','metrics four');
       metric(m, o.total, 'Tổng nhân sự'); metric(m, o.nv, 'Nhân viên'); metric(m, o.dot1, 'Đợt 1 - 16/12'); metric(m, o.dot2, 'Đợt 2 - 17/12');
       box.appendChild(m);
+      box.appendChild(el('div','msg '+(o.xn===o.total?'ok':'warn'),'Đã xác nhận tham gia: '+o.xn+' / '+o.total+' người. Danh sách chi tiết xem trong tab "Theo dõi xác nhận" của Google Sheet.'));
       box.appendChild(el('div','note','Tổng nhân sự gồm '+o.nv+' nhân viên, '+o.gd+' giám đốc siêu thị và '+o.lanhdao+' Giám đốc miền. Giám đốc và Giám đốc miền tính ở Đợt 1 nhưng dự cả 2 ngày.'));
       box.appendChild(el('h3','','Theo siêu thị'));
       o.stores.forEach(function(s){
         var r=el('div','srow'); r.appendChild(el('span','a',s.store));
         var g=el('div','g'), b=el('div','ovbar'), f=el('i'); f.style.width=Math.round(100*s.d1/Math.max(1,s.d1+s.d2))+'%'; b.appendChild(f); g.appendChild(b); r.appendChild(g);
-        r.appendChild(el('span','c',s.d1+' / '+s.d2+(s.swaps?' · đổi '+s.swaps:''))); box.appendChild(r);
+        r.appendChild(el('span','c',s.d1+' / '+s.d2+' · XN '+s.xn+(s.swaps?' · đổi '+s.swaps:'')+(s.renames?' · tên '+s.renames:''))); box.appendChild(r);
       });
       box.appendChild(el('div','note','Thanh đỏ là Đợt 1, vàng là Đợt 2. Số bên phải: Đợt 1 / Đợt 2 và số lượt đã đổi.'));
       box.appendChild(el('h3','','Theo nhóm chức danh'));
@@ -228,7 +270,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     return call(q('store='+encodeURIComponent(state.store)+'&code='+encodeURIComponent(state.code))).then(apply);
   }
   function apply(j){
-    state.rows=j.rows; state.groups=j.groups||[]; state.locked=j.locked; state.a=null; state.b=null;
+    state.rows=j.rows; state.groups=j.groups||[]; state.locked=j.locked; state.a=null; state.b=null; state.editing=null;
     $('loginCard').classList.add('hide'); $('app').classList.remove('hide');
     $('storeName').textContent='Siêu thị '+j.store;
     var st=$('status'); clear(st);
@@ -271,23 +313,63 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     });
     updateBar();
   }
+  var NAME_RE=/^[\p{L}\p{M}][\p{L}\p{M} .'’\-]{1,59}$/u;
   function person(r,g,n){
+    var wrap=el('div');
     var picked=(g===1?state.a:state.b)===r.maNV;
     var d=el('label','p'+(r.swappable?'':' lock')+(picked?' sel':''));
     var inp=document.createElement('input'); inp.type='radio'; inp.name='g'+g; inp.disabled=!r.swappable; inp.checked=picked;
     inp.addEventListener('change', function(){ if(g===1) state.a=r.maNV; else state.b=r.maNV; render(); });
     d.appendChild(el('span','i',String(n)));
     d.appendChild(inp);
-    var t=el('div','b'); t.appendChild(el('div','n',r.hoTen));
+    var t=el('div','b'), nm=el('div','n',r.hoTen);
+    if(r.daThay) nm.appendChild(el('span','tag moi','Đã thay'));
+    t.appendChild(nm);
     t.appendChild(el('div','s',r.chucDanh));
+    if(r.daThay) t.appendChild(el('div','s','Trước đó: '+r.goc+(r.ghiChu?' · '+r.ghiChu:'')));
     var tags=el('div');
     if(r.maXe && r.maXe!=='Tự di chuyển') tags.appendChild(el('span','tag',r.maXe+(r.loaiXe?' ('+r.loaiXe+')':'')));
     if(r.ban) tags.appendChild(el('span','tag','Bàn '+r.ban));
+    if(r.xacNhan) tags.appendChild(el('span','tag xn','Đã xác nhận'));
     t.appendChild(tags);
     if(!r.swappable && r.lockReason) t.appendChild(el('div','s','Khóa: '+r.lockReason));
     d.appendChild(t);
     if(r.thuTu) d.appendChild(chip(r));
-    return d;
+    if(r.renamable){
+      var eb=el('button','edit','Đổi tên'); eb.type='button';
+      eb.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); state.editing=(state.editing===r.maNV?null:r.maNV); render(); });
+      d.appendChild(eb);
+    }
+    wrap.appendChild(d);
+    if(state.editing===r.maNV) wrap.appendChild(renameBox(r));
+    return wrap;
+  }
+  function renameBox(r){
+    var f=el('div','rn'); f.appendChild(el('h4','','Đổi tên thay thế'));
+    f.appendChild(el('label','f','Mã nhân viên (giữ nguyên)')); f.appendChild(el('div','ro',r.maNV));
+    f.appendChild(el('label','f','Tên hiện tại')); f.appendChild(el('div','ro',r.hoTen));
+    f.appendChild(el('label','f','Tên người thay thế'));
+    var ni=document.createElement('input'); ni.type='text'; ni.maxLength=60; ni.placeholder='Nguyễn Văn A'; ni.autocomplete='off'; f.appendChild(ni);
+    f.appendChild(el('label','f','Ghi chú (không bắt buộc)'));
+    var no=document.createElement('input'); no.type='text'; no.maxLength=100; no.placeholder='Nhân viên mới, chưa có trong danh sách'; no.autocomplete='off'; f.appendChild(no);
+    f.appendChild(el('div','msg warn','Chỉ đổi tên hiển thị. Mã NV, đợt, bàn và xe giữ nguyên.'));
+    var em=el('div'); f.appendChild(em);
+    var row=el('div','row'); row.style.marginTop='8px';
+    var cb=el('button','sec','Hủy'), sb=el('button','','Lưu tên mới'); sb.style.flex='1';
+    cb.type='button'; sb.type='button';
+    cb.addEventListener('click', function(){ state.editing=null; render(); });
+    sb.addEventListener('click', function(){
+      var name=ni.value.replace(/\s+/g,' ').trim();
+      if(!NAME_RE.test(name)){ show(em,'err','Tên mới chỉ gồm chữ cái và khoảng trắng, từ 2 đến 60 ký tự.'); return; }
+      if(name===r.hoTen){ show(em,'err','Tên mới trùng tên hiện tại.'); return; }
+      sb.disabled=true; sb.textContent='Đang lưu...'; show(em,'warn','Đang lưu...');
+      call(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({action:'rename',store:state.store,code:state.code,id:r.maNV,newName:name,note:no.value.trim()})})
+        .then(function(j){ apply(j); show($('appMsg'),'ok',j.message||'Đã đổi tên.'); if(j.receipt) showReceipt(j.receipt); })
+        .catch(function(e){ sb.disabled=false; sb.textContent='Lưu tên mới'; show(em,'err',e.message); });
+    });
+    row.appendChild(cb); row.appendChild(sb); f.appendChild(row);
+    return f;
   }
   function find(id){return state.rows.filter(function(r){return r.maNV===id})[0]}
   function updateBar(){
@@ -326,7 +408,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     state.busy=true; updateBar(); show($('appMsg'),'warn','Đang đổi...');
     call(C.API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
         body:JSON.stringify({store:state.store, code:state.code, a:a.maNV, b:b.maNV})})
-      .then(function(j){ apply(j); show($('appMsg'),'ok', j.message || 'Đã đổi thành công.'); })
+      .then(function(j){ apply(j); show($('appMsg'),'ok', j.message || 'Đã đổi thành công.'); if(j.receipt) showReceipt(j.receipt); })
       .catch(function(e){ show($('appMsg'),'err', e.message); return load().catch(function(){}); })
       .then(function(){ state.busy=false; updateBar(); });
   });
