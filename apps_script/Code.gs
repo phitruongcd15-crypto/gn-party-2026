@@ -317,6 +317,7 @@ function doConfirm_(ma) {
     when = nowStr_();
     var put = function (col, val) { var c = sh.getRange(p.__row, t.head.indexOf(col) + 1); c.setNumberFormat('@'); c.setValue(val); };
     put('Xác nhận', 'Đã xác nhận'); put('Thời gian xác nhận', when);
+    refreshTabs_();
     SpreadsheetApp.flush();
   }
   return { ok: true, xacNhan: true, thoiGianXN: when, hoTen: str_(p['Họ tên']) };
@@ -344,6 +345,7 @@ function doSwap_(sh, t, store, body) {
     'Vai trò trước (1)': str_(before.a['Vai trò xe']), 'Vai trò sau (1)': str_(a['Vai trò xe']), 'Vai trò trước (2)': str_(before.b['Vai trò xe']), 'Vai trò sau (2)': str_(b['Vai trò xe']),
     'Trạng thái': 'Thành công'
   });
+  refreshTabs_();
   SpreadsheetApp.flush();
   var out = buildView_(store);
   out.message = 'Đã đổi: ' + str_(a['Họ tên']) + ' sang ' + a['Đợt đi'] + ', ' + str_(b['Họ tên']) + ' sang ' + b['Đợt đi'] + '.';
@@ -375,6 +377,7 @@ function doRename_(sh, t, store, body) {
     'Mã NV (1)': str_(p['Mã NV']), 'Họ tên (1)': oldName, 'Đợt trước (1)': str_(p['Đợt đi']), 'Đợt sau (1)': str_(p['Đợt đi']), 'Bàn trước (1)': str_(p['Bàn']), 'Bàn sau (1)': str_(p['Bàn']),
     'Tên cũ': oldName, 'Tên mới': v.name, 'Ghi chú': v.note, 'Trạng thái': 'Thành công'
   });
+  refreshTabs_();
   SpreadsheetApp.flush();
   var out = buildView_(store);
   out.message = 'Đã đổi tên: ' + oldName + ' → ' + v.name + '.';
@@ -387,32 +390,6 @@ function doRename_(sh, t, store, body) {
 function copy_(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
 
 // ===================== TỰ TẠO CỘT / TAB THEO DÕI =====================
-/** Tab Theo dõi xác nhận: thống kê theo siêu thị + danh sách người CHƯA xác nhận (công thức, tự cập nhật). */
-function ensureConfirmSheet_() {
-  if (ss_().getSheetByName(SHEET_XN)) return;
-  var sh = ss_().insertSheet(SHEET_XN);
-  var d = ss_().getSheetByName(SHEET_DATA);
-  var head = d.getRange(1, 1, 1, d.getLastColumn()).getValues()[0].map(str_);
-  var L = function (h) { return colLetter_(head.indexOf(h) + 1); };
-  var D = "'" + SHEET_DATA + "'!$", cSt = L('Siêu thị'), cXN = L('Xác nhận'), cId = L('Mã NV');
-  sh.appendRow(['Siêu thị', 'Tổng', 'Đã xác nhận', 'Chưa xác nhận', 'Tỷ lệ']);
-  var stores = storeList_(), first = 2;
-  stores.forEach(function (s, i) {
-    var r = first + i;
-    sh.appendRow([s, '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ')',
-      '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ',' + D + cXN + ':$' + cXN + ',"Đã xác nhận")', '=B' + r + '-C' + r, '=IF(B' + r + '=0,0,C' + r + '/B' + r + ')']);
-  });
-  var tr = first + stores.length;
-  sh.appendRow(['TỔNG (cả Văn phòng chính)', '=COUNTA(' + D + cId + ':$' + cId + ')-1', '=COUNTIF(' + D + cXN + ':$' + cXN + ',"Đã xác nhận")', '=B' + tr + '-C' + tr, '=IF(B' + tr + '=0,0,C' + tr + '/B' + tr + ')']);
-  sh.setFrozenRows(1);
-  if (typeof sh.getRange(1, 7).setFormula === 'function') {
-    sh.getRange(1, 7).setValue('DANH SÁCH CHƯA XÁC NHẬN (tự cập nhật)');
-    sh.getRange(2, 7).setFormula('=IFERROR(QUERY(' + "'" + SHEET_DATA + "'!A:AB" + ',"select ' + [L('Mã NV'), L('Họ tên'), L('Chức danh'), L('Siêu thị'), L('Đợt đi')].join(',') +
-      ' where ' + L('Mã NV') + ' is not null and ' + cXN + ' is null order by ' + cSt + ',' + L('Họ tên') + '",1),"Tất cả đã xác nhận")');
-    sh.getRange(2, 5, tr - 1, 1).setNumberFormat('0%');
-  }
-}
-
 function colLetter_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
 /** Thêm 2 cột Tên ban đầu / Ghi chú thay vào cuối tab Danh sách nếu chưa có. */
@@ -430,7 +407,14 @@ function ensureDataCols_(sh) {
 
 /** Tab Lịch sử đổi: tạo mới hoặc cập nhật tiêu đề nếu tab còn trống. */
 function ensureLog_() {
-  var log = ss_().getSheetByName(SHEET_LOG) || ss_().insertSheet(SHEET_LOG);
+  var log = ss_().getSheetByName(SHEET_LOG);
+  // Tab cũ có tiêu đề khác (bản trước): đổi tên giữ lại làm lưu trữ, tạo tab mới đúng cột.
+  if (log && log.getLastRow() >= 1 && str_(log.getRange(1, 1).getValues()[0][0]) !== LOG_HEADERS[0]) {
+    var oldName = SHEET_LOG + ' (cũ)';
+    if (ss_().getSheetByName(oldName)) oldName += ' ' + Utilities.formatDate(new Date(), TZ, 'ddMMHHmmss');
+    log.setName(oldName); log = null;
+  }
+  log = log || ss_().insertSheet(SHEET_LOG);
   var n = log.getLastRow();
   if (n === 0) { log.appendRow(LOG_HEADERS); log.setFrozenRows(1); }
   else if (n === 1 && str_(log.getRange(1, 1).getValues()[0][0]) !== LOG_HEADERS[0]) {
@@ -441,38 +425,64 @@ function ensureLog_() {
   return log;
 }
 
-/** Tab Tổng hợp đổi (công thức, tự cập nhật theo Lịch sử đổi). Chỉ tạo khi chưa có. */
-function ensureSummary_() {
-  if (ss_().getSheetByName(SHEET_SUM)) return;
-  var sh = ss_().insertSheet(SHEET_SUM);
-  var d = ss_().getSheetByName(SHEET_DATA);
-  var head = d.getRange(1, 1, 1, d.getLastColumn()).getValues()[0].map(str_);
-  var cSt = colLetter_(head.indexOf('Siêu thị') + 1), cDot = colLetter_(head.indexOf('Đợt đi') + 1);
-  var D = "'" + SHEET_DATA + "'!$", L = "'" + SHEET_LOG + "'!$";
-  sh.appendRow(['Siêu thị', 'Đợt 1 hiện tại', 'Đợt 2 hiện tại', 'Lượt đổi đợt', 'Lượt đổi tên', 'Tổng lượt', 'Lượt hôm nay']);
-  var first = 2, stores = storeList_();
-  stores.forEach(function (s, i) {
-    var r = first + i;
-    sh.appendRow([s,
-      '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ',' + D + cDot + ':$' + cDot + ',"Đợt 1")',
-      '=COUNTIFS(' + D + cSt + ':$' + cSt + ',$A' + r + ',' + D + cDot + ':$' + cDot + ',"Đợt 2")',
-      '=COUNTIFS(' + L + 'D:$D,$A' + r + ',' + L + 'C:$C,"Đổi đợt")',
-      '=COUNTIFS(' + L + 'D:$D,$A' + r + ',' + L + 'C:$C,"Đổi tên")',
-      '=D' + r + '+E' + r,
-      '=COUNTIFS(' + L + 'D:$D,$A' + r + ',' + L + 'B:$B,TEXT(TODAY(),"dd/MM/yyyy")&"*")']);
+/** Tạo 2 tab tổng hợp nếu chưa có. */
+function ensureSummary_() { if (!ss_().getSheetByName(SHEET_SUM)) refreshTabs_(); }
+function ensureConfirmSheet_() { if (!ss_().getSheetByName(SHEET_XN)) refreshTabs_(); }
+
+/** Ghi lại 2 tab Tổng hợp đổi và Theo dõi xác nhận bằng GIÁ TRỊ tính sẵn (không dùng công thức vì cú pháp công thức phụ thuộc ngôn ngữ của Sheet).
+ *  Được gọi sau mỗi lần đổi đợt, đổi tên, xác nhận. */
+function refreshTabs_() {
+  var ss = ss_(), d = ss.getSheetByName(SHEET_DATA), rows = readTable_(d).rows.filter(function (r) { return str_(r['Mã NV']); });
+  var log = ss.getSheetByName(SHEET_LOG), lr = (log && log.getLastRow() > 1) ? log.getRange(2, 1, log.getLastRow() - 1, 4).getValues() : [];
+  var stores = storeList_(), today = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy');
+  function sheet(n) { var s = ss.getSheetByName(n) || ss.insertSheet(n); s.clear(); return s; }
+  function put(sh, r, c, arr) { if (arr.length) sh.getRange(r, c, arr.length, arr[0].length).setValues(arr); }
+  function cnt(f) { var n = 0; lr.forEach(function (x) { if (f(str_(x[1]), str_(x[2]), str_(x[3]))) n++; }); return n; }
+
+  // ---- Tổng hợp đổi
+  var sm = sheet(SHEET_SUM), out = [['Siêu thị', 'Đợt 1 hiện tại', 'Đợt 2 hiện tại', 'Lượt đổi đợt', 'Lượt đổi tên', 'Tổng lượt', 'Lượt hôm nay']];
+  var tot = [0, 0, 0, 0, 0, 0];
+  stores.forEach(function (s) {
+    var d1 = 0, d2 = 0;
+    rows.forEach(function (r) { if (str_(r['Siêu thị']) === s) { var o = str_(r['Đợt đi']); if (o === 'Đợt 1') d1++; else if (o === 'Đợt 2') d2++; } });
+    var sw = cnt(function (t, k, st) { return st === s && k === 'Đổi đợt'; }), rn = cnt(function (t, k, st) { return st === s && k === 'Đổi tên'; });
+    var td = cnt(function (t, k, st) { return st === s && t.indexOf(today) === 0; });
+    var v = [d1, d2, sw, rn, sw + rn, td]; v.forEach(function (x, i) { tot[i] += x; });
+    out.push([s].concat(v));
   });
-  var last = first + stores.length - 1, tr = last + 1;
-  sh.appendRow(['TỔNG'].concat(['B', 'C', 'D', 'E', 'F', 'G'].map(function (c) { return '=SUM(' + c + first + ':' + c + last + ')'; })));
-  sh.appendRow(['Lần đổi gần nhất', '=IFERROR(INDEX(' + L + 'B:$B,COUNTA(' + L + 'B:$B)),"-")']);
-  sh.appendRow(['']);
-  sh.appendRow(['Theo ngày thực hiện', 'Lượt đổi đợt', 'Lượt đổi tên']);
+  out.push(['TỔNG'].concat(tot));
+  out.push(['Lần đổi gần nhất', lr.length ? str_(lr[lr.length - 1][1]) : '-', '', '', '', '', '']);
+  out.push(['', '', '', '', '', '', '']);
+  out.push(['Theo ngày thực hiện', 'Lượt đổi đợt', 'Lượt đổi tên', '', '', '', '']);
   for (var day = 11; day <= 17; day++) {
-    var rr = tr + 4 + (day - 10);
-    sh.appendRow(['=TEXT(DATE(2026,12,' + day + '),"dd/MM/yyyy")',
-      '=COUNTIFS(' + L + 'C:$C,"Đổi đợt",' + L + 'B:$B,$A' + rr + '&"*")',
-      '=COUNTIFS(' + L + 'C:$C,"Đổi tên",' + L + 'B:$B,$A' + rr + '&"*")']);
+    var ds = (day < 10 ? '0' : '') + day + '/12/2026';
+    out.push([ds, cnt(function (t, k) { return k === 'Đổi đợt' && t.indexOf(ds) === 0; }), cnt(function (t, k) { return k === 'Đổi tên' && t.indexOf(ds) === 0; }), '', '', '', '']);
   }
-  sh.setFrozenRows(1);
+  put(sm, 1, 1, out); sm.setFrozenRows(1);
+
+  // ---- Theo dõi xác nhận
+  var xs = sheet(SHEET_XN), o2 = [['Siêu thị', 'Tổng', 'Đã xác nhận', 'Chưa xác nhận', 'Tỷ lệ']], tt = 0, tc = 0;
+  stores.forEach(function (s) {
+    var n = 0, c = 0;
+    rows.forEach(function (r) { if (str_(r['Siêu thị']) === s) { n++; if (str_(r['Xác nhận']) === 'Đã xác nhận') c++; } });
+    tt += n; tc += c; o2.push([s, n, c, n - c, n ? c / n : 0]);
+  });
+  var all = rows.length, allc = rows.filter(function (r) { return str_(r['Xác nhận']) === 'Đã xác nhận'; }).length;
+  o2.push(['TỔNG (cả Văn phòng chính)', all, allc, all - allc, all ? allc / all : 0]);
+  put(xs, 1, 1, o2);
+  xs.getRange(2, 5, o2.length - 1, 1).setNumberFormat('0%');
+  xs.setFrozenRows(1);
+  var pend = [['Mã NV', 'Họ tên', 'Chức danh', 'Siêu thị', 'Đợt đi']];
+  rows.forEach(function (r) { if (str_(r['Xác nhận']) !== 'Đã xác nhận') pend.push([str_(r['Mã NV']), str_(r['Họ tên']), str_(r['Chức danh']), str_(r['Siêu thị']), str_(r['Đợt đi'])]); });
+  xs.getRange(1, 7).setValue('CHƯA XÁC NHẬN: ' + (pend.length - 1) + ' người');
+  xs.getRange(2, 7, 1, 1).setNumberFormat('@');
+  put(xs, 3, 7, pend);
+}
+
+/** Xóa và tạo lại 2 tab tổng hợp (dùng khi cần sửa công thức). Không đụng tới Danh sách và Lịch sử đổi. */
+function taoLaiTabTongHop() {
+  ensureLog_();
+  refreshTabs_();
 }
 
 /** Chạy 1 lần trong trình soạn Apps Script sau khi dán code mới: tạo cột, tab Lịch sử đổi và tab Tổng hợp đổi. */
