@@ -77,7 +77,8 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .mbox .ln{background:var(--cream2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.86rem;margin:6px 0;text-align:left}
 .mbox .id{font-size:.78rem;color:var(--mut);margin:10px 0 14px}
 .mbox .id b{color:var(--ink);letter-spacing:.5px}
-.edit{background:none;border:0;color:var(--red);font-size:.78rem;padding:4px 6px;text-decoration:underline;flex:none}
+.edit{background:#E3F0FC;border:0;color:#1659A8;font-size:.8rem;font-weight:600;padding:3px 10px;margin-left:8px;border-radius:99px;vertical-align:middle;cursor:pointer;white-space:nowrap}
+.edit:active{background:#CFE3F8}
 .tag.moi{background:#FFF1CC;color:#6B4A00;margin-left:4px}.tag.xn{background:#E7F3DA;color:#27500A}
 .rn{border:1.5px solid var(--red);border-radius:12px;padding:12px;margin:6px 0 10px;background:#fff}
 .rn h4{margin:0 0 8px;font-size:.95rem;color:var(--red)}
@@ -323,6 +324,11 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     d.appendChild(el('span','i',String(n)));
     d.appendChild(inp);
     var t=el('div','b'), nm=el('div','n',r.hoTen);
+    if(r.renamable){
+      var eb=el('button','edit','✎ Đổi tên'); eb.type='button';
+      eb.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); state.editing=(state.editing===r.maNV?null:r.maNV); render(); });
+      nm.appendChild(eb);
+    }
     if(r.daThay) nm.appendChild(el('span','tag moi','Đã thay'));
     t.appendChild(nm);
     t.appendChild(el('div','s',r.chucDanh));
@@ -335,11 +341,6 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     if(!r.swappable && r.lockReason) t.appendChild(el('div','s','Khóa: '+r.lockReason));
     d.appendChild(t);
     if(r.thuTu) d.appendChild(chip(r));
-    if(r.renamable){
-      var eb=el('button','edit','Đổi tên'); eb.type='button';
-      eb.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); state.editing=(state.editing===r.maNV?null:r.maNV); render(); });
-      d.appendChild(eb);
-    }
     wrap.appendChild(d);
     if(state.editing===r.maNV) wrap.appendChild(renameBox(r));
     return wrap;
