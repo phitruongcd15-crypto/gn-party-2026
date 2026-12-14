@@ -1,12 +1,12 @@
 /**
- * YEP WinMart Tây Bắc Bộ - Đổi đợt giữa 2 ngày (16/12 và 17/12/2026)
+ * YEP WinMart Tây Bắc Bộ - Đổi đợt giữa 2 ngày (29/12 và 30/12/2026)
  * Dán toàn bộ file này vào Extensions > Apps Script của Google Sheet, rồi Deploy > New deployment > Web app.
  * Mã siêu thị CHỈ nằm trong tab ẩn "Mã siêu thị" của Sheet, không nằm trong file này.
  */
 
 // ===================== CẤU HÌNH =====================
 // Hạn chót đổi (giờ Việt Nam). Sau thời điểm này trang chuyển sang chỉ xem.
-var LOCK_AT = '2026-12-12T23:59:59+07:00';
+var LOCK_AT = '2026-12-25T23:59:59+07:00';
 var SHEET_DATA = 'Danh sách';
 var SHEET_LOG = 'Lịch sử đổi';
 var SHEET_CODES = 'Mã siêu thị';
@@ -17,7 +17,7 @@ var SWAP_FIELDS = ['Đợt đi', 'Ngày', 'Bàn', 'Tên bàn', 'Vai trò xe']; /
 var SHEET_SUM = 'Tổng hợp đổi';
 var SHEET_XN = 'Theo dõi xác nhận';
 var DATA_EXTRA = ['Tên ban đầu', 'Ghi chú thay', 'Xác nhận', 'Thời gian xác nhận']; // 2 cột tự thêm cuối tab Danh sách khi có người đổi tên
-var DOT_NGAY = { 'Đợt 1': '16/12', 'Đợt 2': '17/12' };
+var DOT_NGAY = { 'Đợt 1': '29/12', 'Đợt 2': '30/12' };
 var NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’\-]{1,59}$/u; // chỉ chữ, khoảng trắng, dấu chấm, gạch nối, nháy; 2-60 ký tự
 var LOG_HEADERS = ['Mã giao dịch', 'Thời gian', 'Loại', 'Siêu thị', 'Người thực hiện',
   'Mã NV (1)', 'Họ tên (1)', 'Đợt trước (1)', 'Đợt sau (1)', 'Bàn trước (1)', 'Bàn sau (1)',
@@ -101,7 +101,7 @@ function viewRow_(row, locked) {
     vaiTro: str_(row['Vai trò xe']), nhomCD: str_(row['Nhóm chức danh']), ban: str_(row['Bàn']), tenBan: str_(row['Tên bàn']), nhom: str_(row['Nhóm']),
     swappable: !reason && !locked, lockReason: reason,
     renamable: !locked && (!reason || IS_ADMIN),
-    goc: str_(row['Tên ban đầu']), ghiChu: str_(row['Ghi chú thay']),
+    goc: str_(row['Tên ban đầu']), ghiChu: str_(row['Ghi chú thay']), thayThe: str_(row['Người thay thế']),
     xacNhan: str_(row['Xác nhận']) === 'Đã xác nhận',
     daThay: !!str_(row['Tên ban đầu']) && str_(row['Tên ban đầu']) !== str_(row['Họ tên'])
   };
@@ -454,7 +454,7 @@ function refreshTabs_() {
   out.push(['Lần đổi gần nhất', lr.length ? str_(lr[lr.length - 1][1]) : '-', '', '', '', '', '']);
   out.push(['', '', '', '', '', '', '']);
   out.push(['Theo ngày thực hiện', 'Lượt đổi đợt', 'Lượt đổi tên', '', '', '', '']);
-  for (var day = 11; day <= 17; day++) {
+  for (var day = 11; day <= 31; day++) {
     var ds = (day < 10 ? '0' : '') + day + '/12/2026';
     out.push([ds, cnt(function (t, k) { return k === 'Đổi đợt' && t.indexOf(ds) === 0; }), cnt(function (t, k) { return k === 'Đổi tên' && t.indexOf(ds) === 0; }), '', '', '', '']);
   }
