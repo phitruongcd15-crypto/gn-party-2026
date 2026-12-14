@@ -301,8 +301,8 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     });
   }
   function qTokens(){return norm($('q')?$('q').value:'').split(' ').filter(Boolean)}
-  function repLine(r){ if(!r.thayThe) return null; var d=el('div','rep','Người thay thế: '); d.appendChild(el('b','',r.thayThe)); return d }
-  function withRep(r){ return r.hoTen+(r.thayThe?' (thay: '+r.thayThe+')':'') }
+  function repLine(r){ if(!r.thayThe||r.thayThe===r.hoTen) return document.createDocumentFragment(); var d=el('div','rep','Người thay thế: '); d.appendChild(el('b','',r.thayThe)); return d }
+  function withRep(r){ return r.hoTen+(r.thayThe&&r.thayThe!==r.hoTen?' (thay: '+r.thayThe+')':'') }
   function chip(r){
     var cls = r.the==='GĐST'?'c-gd':(r.the==='Trưởng xe'?'c-tx':'c-px');
     var c=el('span','chip '+cls); c.appendChild(el('i','',String(r.thuTu))); c.appendChild(document.createTextNode(r.the)); return c;
