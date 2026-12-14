@@ -92,7 +92,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 <header>
   <span class="k">YEP WinMart Tây Bắc Bộ</span>
   <h1>Tiệc cuối năm 2026</h1>
-  <p>Đợt 1: 16/12/2026 &middot; Đợt 2: 17/12/2026<br>Lưng Đồi Camping, Thanh Thủy, Phú Thọ</p>
+  <p>Đợt 1: 29/12/2026 &middot; Đợt 2: 30/12/2026<br>Lưng Đồi Camping, Thanh Thủy, Phú Thọ</p>
 </header>
 <main>
   <div class="tabs"><button id="tabBtnMe" class="on">Của tôi</button><button id="tabBtnSt">Theo siêu thị</button></div>
@@ -236,7 +236,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       clear(box);
       box.appendChild(el('div','msg '+(o.locked?'warn':'ok'), o.locked ? 'Đã hết hạn đổi ('+fmtLock(o.lockAt)+').' : 'Được đổi đến '+fmtLock(o.lockAt)+'.'));
       var m=el('div','metrics four');
-      metric(m, o.total, 'Tổng nhân sự'); metric(m, o.nv, 'Nhân viên'); metric(m, o.dot1, 'Đợt 1 - 16/12'); metric(m, o.dot2, 'Đợt 2 - 17/12');
+      metric(m, o.total, 'Tổng nhân sự'); metric(m, o.nv, 'Nhân viên'); metric(m, o.dot1, 'Đợt 1 - 29/12'); metric(m, o.dot2, 'Đợt 2 - 30/12');
       box.appendChild(m);
       box.appendChild(el('div','msg '+(o.xn===o.total?'ok':'warn'),'Đã xác nhận tham gia: '+o.xn+' / '+o.total+' người. Danh sách chi tiết xem trong tab "Theo dõi xác nhận" của Google Sheet.'));
       box.appendChild(el('div','note','Tổng nhân sự gồm '+o.nv+' nhân viên, '+o.gd+' giám đốc siêu thị và '+o.lanhdao+' Giám đốc miền. Giám đốc và Giám đốc miền tính ở Đợt 1 nhưng dự cả 2 ngày.'));
@@ -296,7 +296,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     d.appendChild(table(['Chức danh','Đợt 1','Đợt 2'], gr));
     ['Đợt 1','Đợt 2'].forEach(function(dd,i){
       var rows=byDot(dd), box=$('list'+(i+1));
-      $('h'+(i+1)).textContent=dd+' - '+(rows[0]?rows[0].ngay:(i?'17/12/2026':'16/12/2026'))+' ('+rows.length+' người)';
+      $('h'+(i+1)).textContent=dd+' - '+(rows[0]?rows[0].ngay:(i?'30/12/2026':'29/12/2026'))+' ('+rows.length+' người)';
       clear(box);
       var holders=rows.filter(function(r){return r.thuTu}).sort(function(a,b){return a.thuTu-b.thuTu});
       var rest=rows.filter(function(r){return !r.thuTu}).sort(function(a,b){
