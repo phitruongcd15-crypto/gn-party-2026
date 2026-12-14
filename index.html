@@ -83,8 +83,9 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .rn{border:1.5px solid var(--red);border-radius:12px;padding:12px;margin:6px 0 10px;background:#fff}
 .rn h4{margin:0 0 8px;font-size:.95rem;color:var(--red)}
 .rn .ro{background:var(--cream2);border-radius:8px;padding:8px 10px;font-size:.9rem}
-.rep{font-size:.84rem;font-weight:600;color:#D00000;line-height:1.3;margin-top:1px}
-.rep b{font-weight:700;color:#D00000}
+.rep{margin-top:4px;line-height:1.3}
+.chip{display:inline-block;max-width:100%;padding:3px 10px;border-radius:99px;background:#FCEBEB;border:1px solid #F09595;color:#B00000;font-size:.8rem;font-weight:600}
+.chip b{font-weight:700;color:#D00000}
 .srch{margin:10px 0 2px}.srch input{width:100%}
 .cf{margin-top:12px;border-top:2px dashed var(--gold2);padding-top:12px;text-align:center}
 .cf.done{color:#27500A}.cf button{width:100%}
@@ -202,7 +203,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     call(q('action=lookup&ma='+encodeURIComponent(ma))).then(function(j){
       var p=j.p; clear(out);
       var t=el('div','ticket'), t1=el('div','tk1'), l=el('div');
-      l.appendChild(el('small','','Mã NV '+p.maNV)); l.appendChild(el('div','nm',p.hoTen)); if(p.thayThe) l.appendChild(repLine(p)); l.appendChild(el('div','sb',p.chucDanh+' · '+p.sieuThi));
+      l.appendChild(el('small','','Mã NV '+p.maNV)); l.appendChild(el('div','nm',disp(p).main)); l.appendChild(repLine(p)); l.appendChild(el('div','sb',p.chucDanh+' · '+p.sieuThi));
       var d=el('div','dot'); d.appendChild(el('small','',p.dot)); d.appendChild(el('b','',(p.ngay||'').slice(0,5)));
       t1.appendChild(l); t1.appendChild(d); t.appendChild(t1);
       var t2=el('div','tk2'), x=el('div'), bn=el('div');
@@ -301,8 +302,14 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     });
   }
   function qTokens(){return norm($('q')?$('q').value:'').split(' ').filter(Boolean)}
-  function repLine(r){ if(!r.thayThe||r.thayThe===r.hoTen) return document.createDocumentFragment(); var d=el('div','rep','Người thay thế: '); d.appendChild(el('b','',r.thayThe)); return d }
-  function withRep(r){ return r.hoTen+(r.thayThe&&r.thayThe!==r.hoTen?' (thay: '+r.thayThe+')':'') }
+  function disp(r){ // tên chính = Tên ban đầu (nếu khác cột T), chip = Người thay thế (cột T); không có cột T thì không chip
+    var t=(r.thayThe||'').trim(), g=(r.goc||'').trim(), h=r.hoTen||'';
+    if(!t) return {main:h,rep:''};
+    var main=(g&&g!==t)?g:h; if(main===t) return {main:h,rep:''};
+    return {main:main,rep:t};
+  }
+  function repLine(r){ var x=disp(r); if(!x.rep) return document.createDocumentFragment(); var d=el('div','rep'), c=el('span','chip','Thay thế: '); c.appendChild(el('b','',x.rep)); d.appendChild(c); return d }
+  function withRep(r){ var x=disp(r); return x.main+(x.rep?' (thay thế: '+x.rep+')':'') }
   function chip(r){
     var cls = r.the==='GĐST'?'c-gd':(r.the==='Trưởng xe'?'c-tx':'c-px');
     var c=el('span','chip '+cls); c.appendChild(el('i','',String(r.thuTu))); c.appendChild(document.createTextNode(r.the)); return c;
@@ -350,17 +357,18 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     inp.addEventListener('change', function(){ if(g===1) state.a=r.maNV; else state.b=r.maNV; render(); });
     d.appendChild(el('span','i',String(n)));
     d.appendChild(inp);
-    var t=el('div','b'), nm=el('div','n',r.hoTen);
+    var t=el('div','b'), nm=el('div','n',disp(r).main);
     if(r.renamable){
       var eb=el('button','edit','✎ Đổi tên'); eb.type='button';
       eb.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); state.editing=(state.editing===r.maNV?null:r.maNV); render(); });
       nm.appendChild(eb);
     }
-    if(r.daThay) nm.appendChild(el('span','tag moi','Đã thay'));
+    var hasRep=!!disp(r).rep;
+    if(r.daThay&&!hasRep) nm.appendChild(el('span','tag moi','Đã thay'));
     t.appendChild(nm);
-    if(r.thayThe) t.appendChild(repLine(r));
+    t.appendChild(repLine(r));
     t.appendChild(el('div','s',r.chucDanh));
-    if(r.daThay) t.appendChild(el('div','s','Trước đó: '+r.goc+(r.ghiChu?' · '+r.ghiChu:'')));
+    if(r.daThay&&!hasRep) t.appendChild(el('div','s','Trước đó: '+r.goc+(r.ghiChu?' · '+r.ghiChu:'')));
     var tags=el('div');
     if(r.maXe && r.maXe!=='Tự di chuyển') tags.appendChild(el('span','tag',r.maXe+(r.loaiXe?' ('+r.loaiXe+')':'')));
     if(r.ban) tags.appendChild(el('span','tag','Bàn '+r.ban));
