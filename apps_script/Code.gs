@@ -234,7 +234,7 @@ function lookup_(ma) {
         maNV: ma, hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
         dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), loaiXe: str_(r['Loại xe']),
         vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm']),
-        xacNhan: str_(r['Xác nhận']) === 'Đã xác nhận', thoiGianXN: str_(r['Thời gian xác nhận'])
+        xacNhan: str_(r['Xác nhận']) === 'Đã xác nhận', thoiGianXN: str_(r['Thời gian xác nhận']), thayThe: str_(r['Người thay thế']), goc: str_(r['Tên ban đầu'])
       } };
     }
   }
