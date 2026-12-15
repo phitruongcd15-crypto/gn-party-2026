@@ -88,7 +88,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .chip b{font-weight:700;color:#D00000}
 .srch{margin:10px 0 2px}.srch input{width:100%}
 .cf{margin-top:12px;border-top:2px dashed var(--gold2);padding-top:12px;text-align:center}
-.cf.done{color:#27500A}.cf button{width:100%}
+.cf.done{color:#27500A}.cf.ko{color:#444}.cf button{width:100%}.cf .q{font-weight:600;margin-bottom:8px}.cf .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cf button.no{background:transparent;color:#333;border:1px solid #999}
 .srow .a{width:130px;flex:none}.srow .c{width:150px;text-align:right;color:#5A4030;flex:none}.srow .g{flex:1}
 </style>
 </head>
@@ -210,16 +210,27 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       x.appendChild(el('small','','Xe')); x.appendChild(el('b','',p.maXe==='Tự di chuyển'?'Tự đi':p.maXe)); x.appendChild(el('em','',(p.loaiXe&&p.maXe!=='Tự di chuyển'?p.loaiXe+' · ':'')+(p.vaiTro||'Thành viên')));
       bn.appendChild(el('small','','Bàn tiệc')); bn.appendChild(el('b','',p.ban?'Bàn '+p.ban:'-')); bn.appendChild(el('em','',p.tenBan||''));
       t2.appendChild(x); t2.appendChild(bn); t.appendChild(t2); out.appendChild(t);
-      var cf=el('div','cf'+(p.xacNhan?' done':''));
-      if(p.xacNhan){ cf.appendChild(el('b','','✓ Bạn đã xác nhận tham gia')); if(p.thoiGianXN) cf.appendChild(el('div','note',p.thoiGianXN)); }
+      var cf=el('div','cf');
+      var API=function(act){ return call(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:act,ma:p.maNV})}); };
+      var rep=function(){ var w=el('div'); var rl=repLine(p); if(rl&&rl.childNodes&&rl.childNodes.length){ var l1=el('div','note','Người thay thế hiện tại:'); w.appendChild(l1); w.appendChild(rl); } else w.appendChild(el('div','note','Chưa có người thay thế.')); return w; };
+      var showKo=function(r){ clear(cf); cf.className='cf ko'; cf.appendChild(el('b','','Đã ghi nhận: bạn không tham gia.'));
+        if(p.nhom==='Nhân viên') cf.appendChild(rep());
+        cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
+      var showOk=function(t){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
+      if(p.xacNhan) showOk(p.thoiGianXN);
+      else if(p.khongThamGia) showKo();
       else {
-        var cb=el('button','','Xác nhận tham gia'); cf.appendChild(cb);
-        cf.appendChild(el('div','note','Bấm để báo bạn sẽ tham gia đúng đợt đã xếp.'));
+        cf.appendChild(el('div','q','Bạn vui lòng xác nhận tham gia'));
+        var row=el('div','two'), cb=el('button','','Xác nhận tham gia'), nb=el('button','no','Không tham gia');
+        row.appendChild(cb); row.appendChild(nb); cf.appendChild(row);
+        var bad=function(e){ cb.disabled=false; nb.disabled=false; cb.textContent='Xác nhận tham gia'; nb.textContent='Không tham gia'; var m=cf.querySelector('.msg'); if(m)m.remove(); cf.appendChild(el('div','msg err',e.message)); };
         cb.addEventListener('click', function(){
-          cb.disabled=true; cb.textContent='Đang xác nhận...';
-          call(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'confirm',ma:p.maNV})})
-            .then(function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã xác nhận tham gia')); cf.appendChild(el('div','note',r.thoiGianXN||'')); })
-            .catch(function(e){ cb.disabled=false; cb.textContent='Xác nhận tham gia'; cf.appendChild(el('div','msg err',e.message)); });
+          cb.disabled=true; nb.disabled=true; cb.textContent='Đang ghi nhận...';
+          API('confirm').then(function(r){ if(r.khongThamGia) showKo(); else showOk(r.thoiGianXN||''); }).catch(bad);
+        });
+        nb.addEventListener('click', function(){
+          cb.disabled=true; nb.disabled=true; nb.textContent='Đang ghi nhận...';
+          API('decline').then(function(r){ if(r.xacNhan) showOk(r.thoiGianXN||''); else showKo(); }).catch(bad);
         });
       }
       out.appendChild(cf);
@@ -373,6 +384,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     if(r.maXe && r.maXe!=='Tự di chuyển') tags.appendChild(el('span','tag',r.maXe+(r.loaiXe?' ('+r.loaiXe+')':'')));
     if(r.ban) tags.appendChild(el('span','tag','Bàn '+r.ban));
     if(r.xacNhan) tags.appendChild(el('span','tag xn','Đã xác nhận'));
+    else if(r.khongThamGia) tags.appendChild(el('span','tag','Không tham gia'));
     t.appendChild(tags);
     if(!r.swappable && r.lockReason) t.appendChild(el('div','s','Khóa: '+r.lockReason));
     d.appendChild(t);
