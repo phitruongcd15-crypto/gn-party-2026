@@ -16,7 +16,7 @@ var FAIL_WINDOW_SEC = 600;   // trong 10 phút
 var SWAP_FIELDS = ['Đợt đi', 'Ngày', 'Bàn', 'Tên bàn', 'Vai trò xe']; // 2 người đổi cho nhau các cột này (vai trò xe đi theo chỗ ngồi; Mã xe giữ nguyên vì cùng siêu thị thì cùng xe)
 var SHEET_SUM = 'Tổng hợp đổi';
 var SHEET_XN = 'Theo dõi xác nhận';
-var DATA_EXTRA = ['Tên ban đầu', 'Ghi chú thay', 'Xác nhận', 'Thời gian xác nhận']; // 2 cột tự thêm cuối tab Danh sách khi có người đổi tên
+var DATA_EXTRA = ['Tên ban đầu', 'Ghi chú thay', 'Xác nhận', 'Thời gian xác nhận', 'Trạng thái tham gia']; // 2 cột tự thêm cuối tab Danh sách khi có người đổi tên
 var DOT_NGAY = { 'Đợt 1': '29/12', 'Đợt 2': '30/12' };
 var NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’\-]{1,59}$/u; // chỉ chữ, khoảng trắng, dấu chấm, gạch nối, nháy; 2-60 ký tự
 var LOG_HEADERS = ['Mã giao dịch', 'Thời gian', 'Loại', 'Siêu thị', 'Người thực hiện',
@@ -102,7 +102,7 @@ function viewRow_(row, locked) {
     swappable: !reason && !locked, lockReason: reason,
     renamable: !locked && (!reason || IS_ADMIN),
     goc: str_(row['Tên ban đầu']), ghiChu: str_(row['Ghi chú thay']), thayThe: str_(row['Người thay thế']),
-    xacNhan: str_(row['Xác nhận']) === 'Đã xác nhận',
+    xacNhan: str_(row['Xác nhận']) === 'Đã xác nhận', khongThamGia: str_(row['Trạng thái tham gia']) === 'Không tham gia',
     daThay: !!str_(row['Tên ban đầu']) && str_(row['Tên ban đầu']) !== str_(row['Họ tên'])
   };
 }
@@ -234,7 +234,8 @@ function lookup_(ma) {
         maNV: ma, hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
         dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), loaiXe: str_(r['Loại xe']),
         vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm']),
-        xacNhan: str_(r['Xác nhận']) === 'Đã xác nhận', thoiGianXN: str_(r['Thời gian xác nhận']), thayThe: str_(r['Người thay thế']), goc: str_(r['Tên ban đầu'])
+        xacNhan: str_(r['Xác nhận']) === 'Đã xác nhận', thoiGianXN: str_(r['Thời gian xác nhận']), thayThe: str_(r['Người thay thế']), goc: str_(r['Tên ban đầu']),
+        khongThamGia: str_(r['Trạng thái tham gia']) === 'Không tham gia'
       } };
     }
   }
@@ -270,9 +271,9 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var store = str_(body.store);
-    if (body.action === 'confirm') {
+    if (body.action === 'confirm' || body.action === 'decline') {
       if (!lock.tryLock(20000)) return json_({ ok: false, error: 'Hệ thống đang bận, vui lòng thử lại sau vài giây.' });
-      return json_(doConfirm_(body.ma));
+      return json_(body.action === 'decline' ? doDecline_(body.ma) : doConfirm_(body.ma));
     }
     var err = checkCode_(store, body.code);
     if (err) return json_({ ok: false, error: err });
@@ -313,6 +314,9 @@ function doConfirm_(ma) {
   for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['Mã NV']) === ma) { p = t.rows[i]; break; }
   if (!p) return { ok: false, error: 'Không tìm thấy mã nhân viên này.' };
   var when = str_(p['Thời gian xác nhận']);
+  if (str_(p['Trạng thái tham gia']) === 'Không tham gia') {
+    return { ok: true, khongThamGia: true, xacNhan: false, thoiGianXN: when, hoTen: str_(p['Họ tên']), thayThe: str_(p['Người thay thế']), goc: str_(p['Tên ban đầu']) };
+  }
   if (str_(p['Xác nhận']) !== 'Đã xác nhận') {
     when = nowStr_();
     var put = function (col, val) { var c = sh.getRange(p.__row, t.head.indexOf(col) + 1); c.setNumberFormat('@'); c.setValue(val); };
@@ -321,6 +325,29 @@ function doConfirm_(ma) {
     SpreadsheetApp.flush();
   }
   return { ok: true, xacNhan: true, thoiGianXN: when, hoTen: str_(p['Họ tên']) };
+}
+
+/** Nhân viên / giám đốc tự báo KHÔNG tham gia bằng Mã NV. Chỉ ghi 'Không tham gia' + thời gian vào đúng dòng. Đã xác nhận hoặc đã báo rồi thì khóa, không đổi. */
+function doDecline_(ma) {
+  ma = str_(ma).replace(/\s+/g, '');
+  if (!/^\d{3,10}$/.test(ma)) return { ok: false, error: 'Mã nhân viên chỉ gồm chữ số (3-10 số).' };
+  var sh = ss_().getSheetByName(SHEET_DATA);
+  ensureDataCols_(sh); ensureConfirmSheet_();
+  var t = readTable_(sh), p = null;
+  for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['Mã NV']) === ma) { p = t.rows[i]; break; }
+  if (!p) return { ok: false, error: 'Không tìm thấy mã nhân viên này.' };
+  var when = str_(p['Thời gian xác nhận']);
+  if (str_(p['Xác nhận']) === 'Đã xác nhận') {
+    return { ok: true, xacNhan: true, khongThamGia: false, locked: true, thoiGianXN: when, hoTen: str_(p['Họ tên']) };
+  }
+  if (str_(p['Trạng thái tham gia']) !== 'Không tham gia') {
+    when = nowStr_();
+    var put = function (col, val) { var c = sh.getRange(p.__row, t.head.indexOf(col) + 1); c.setNumberFormat('@'); c.setValue(val); };
+    put('Trạng thái tham gia', 'Không tham gia'); put('Thời gian xác nhận', when);
+    refreshTabs_();
+    SpreadsheetApp.flush();
+  }
+  return { ok: true, khongThamGia: true, xacNhan: false, thoiGianXN: when, hoTen: str_(p['Họ tên']), thayThe: str_(p['Người thay thế']), goc: str_(p['Tên ban đầu']) };
 }
 
 function doSwap_(sh, t, store, body) {
@@ -472,11 +499,13 @@ function refreshTabs_() {
   put(xs, 1, 1, o2);
   xs.getRange(2, 5, o2.length - 1, 1).setNumberFormat('0%');
   xs.setFrozenRows(1);
-  var pend = [['Mã NV', 'Họ tên', 'Chức danh', 'Siêu thị', 'Đợt đi']];
-  rows.forEach(function (r) { if (str_(r['Xác nhận']) !== 'Đã xác nhận') pend.push([str_(r['Mã NV']), str_(r['Họ tên']), str_(r['Chức danh']), str_(r['Siêu thị']), str_(r['Đợt đi'])]); });
-  xs.getRange(1, 7).setValue('CHƯA XÁC NHẬN: ' + (pend.length - 1) + ' người');
+  var pend = [['Mã NV', 'Họ tên', 'Chức danh', 'Siêu thị', 'Đợt đi', 'Trạng thái']];
+  rows.forEach(function (r) { if (str_(r['Xác nhận']) !== 'Đã xác nhận') pend.push([str_(r['Mã NV']), str_(r['Họ tên']), str_(r['Chức danh']), str_(r['Siêu thị']), str_(r['Đợt đi']), str_(r['Trạng thái tham gia']) === 'Không tham gia' ? 'Không tham gia' : 'Chưa trả lời']); });
+  var nKo = pend.filter(function (x, i) { return i > 0 && x[5] === 'Không tham gia'; }).length;
+  xs.getRange(1, 7).setValue('CHƯA XÁC NHẬN: ' + (pend.length - 1) + ' người (trong đó KHÔNG THAM GIA: ' + nKo + ')');
   xs.getRange(2, 7, 1, 1).setNumberFormat('@');
   put(xs, 3, 7, pend);
+  pend.forEach(function (x, i) { if (i > 0 && x[5] === 'Không tham gia') xs.getRange(3 + i, 7, 1, 6).setFontColor('#C00000'); });
 }
 
 /** Xóa và tạo lại 2 tab tổng hợp (dùng khi cần sửa công thức). Không đụng tới Danh sách và Lịch sử đổi. */
