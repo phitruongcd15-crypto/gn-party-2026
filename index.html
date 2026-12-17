@@ -79,7 +79,8 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .mbox .id b{color:var(--ink);letter-spacing:.5px}
 .edit{background:#E3F0FC;border:0;color:#1659A8;font-size:.8rem;font-weight:600;padding:3px 10px;margin-left:8px;border-radius:99px;vertical-align:middle;cursor:pointer;white-space:nowrap}
 .edit:active{background:#CFE3F8}
-.tag.moi{background:#FFF1CC;color:#6B4A00;margin-left:4px}.tag.xn{background:#E7F3DA;color:#27500A}
+.tag.moi{background:#FFF1CC;color:#6B4A00;margin-left:4px}.tag.xn{background:#E7F3DA;color:#27500A}.tag.ko{background:#FCE4E4;color:#8C1D1D}.tag.sub{background:#E7F3DA;color:#27500A}
+.gc{color:#B00000;font-size:.78rem}.edit.lockb{background:#EEE;color:#888}.edit.undo{background:#FFF1CC;color:#6B4A00}
 .rn{border:1.5px solid var(--red);border-radius:12px;padding:12px;margin:6px 0 10px;background:#fff}
 .rn h4{margin:0 0 8px;font-size:.95rem;color:var(--red)}
 .rn .ro{background:var(--cream2);border-radius:8px;padding:8px 10px;font-size:.9rem}
@@ -136,7 +137,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
         <div id="dash"></div>
         <div class="msg warn" style="font-size:.85rem">
           Đổi 2 người cùng siêu thị (1 người Đợt 1, 1 người Đợt 2): hai người đổi đợt, ngày, bàn cho nhau, xe giữ nguyên.
-          Vai trò Trưởng xe, Phó xe đi theo chỗ ngồi: ai sang chỗ đó thì nhận vai trò. Giám đốc và khách mời không đổi được. Nếu người tham dự đổi thành người khác chưa có trong danh sách, bấm "Đổi tên" ở dòng của người đó.
+          Vai trò Trưởng xe, Phó xe đi theo chỗ ngồi: ai sang chỗ đó thì nhận vai trò. Giám đốc và khách mời không đổi được. Nếu người tham dự đổi thành người khác chưa có trong danh sách, bấm "Đổi tên" ở dòng của người đó: người thay tính là Tham gia (người thay), không cần xác nhận. Người đã xác nhận tham gia thì chỉ admin được đổi tên. Người báo không tham gia mà chưa có người thay thì bấm "Hoàn tác" để họ chọn lại.
         </div>
         <div id="appMsg"></div>
         <div class="srch"><input id="q" type="search" autocomplete="off" placeholder="Tìm họ tên (gõ không dấu, một phần tên cũng được)"><div id="qInfo" class="note"></div></div>
@@ -177,7 +178,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   function closeModal(){ $('modal').classList.add('hide'); }
   function showReceipt(rc){
     var b=$('mbox'); clear(b);
-    b.appendChild(el('div','ck','✓')); b.appendChild(el('h2','','Đã '+(rc.loai==='Đổi tên'?'đổi tên':'đổi đợt')+' thành công'));
+    b.appendChild(el('div','ck','✓')); b.appendChild(el('h2','','Đã '+(rc.loai==='Đổi tên'?'đổi tên':(rc.loai==='Hoàn tác'?'hoàn tác':'đổi đợt'))+' thành công'));
     (rc.lines||[]).forEach(function(l){ b.appendChild(el('div','ln',l)); });
     (rc.notes||[]).forEach(function(l){ b.appendChild(el('div','ln',l)); });
     var id=el('div','id','Mã giao dịch: '); id.appendChild(el('b','',rc.ma)); id.appendChild(el('div','',rc.time)); b.appendChild(id);
@@ -216,8 +217,10 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       var showKo=function(r){ clear(cf); cf.className='cf ko'; cf.appendChild(el('b','','Đã ghi nhận: bạn không tham gia.'));
         if(p.nhom==='Nhân viên') cf.appendChild(rep());
         cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
+      var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+gcx)); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
       var showOk=function(t){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
       if(p.xacNhan) showOk(p.thoiGianXN);
+      else if(p.thamGiaThay) showSub();
       else if(p.khongThamGia) showKo();
       else {
         cf.appendChild(el('div','q','Bạn vui lòng xác nhận tham gia'));
@@ -226,11 +229,11 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
         var bad=function(e){ cb.disabled=false; nb.disabled=false; cb.textContent='Xác nhận tham gia'; nb.textContent='Không tham gia'; var m=cf.querySelector('.msg'); if(m)m.remove(); cf.appendChild(el('div','msg err',e.message)); };
         cb.addEventListener('click', function(){
           cb.disabled=true; nb.disabled=true; cb.textContent='Đang ghi nhận...';
-          API('confirm').then(function(r){ if(r.khongThamGia) showKo(); else showOk(r.thoiGianXN||''); }).catch(bad);
+          API('confirm').then(function(r){ if(r.thamGiaThay) showSub(r); else if(r.khongThamGia) showKo(); else showOk(r.thoiGianXN||''); }).catch(bad);
         });
         nb.addEventListener('click', function(){
           cb.disabled=true; nb.disabled=true; nb.textContent='Đang ghi nhận...';
-          API('decline').then(function(r){ if(r.xacNhan) showOk(r.thoiGianXN||''); else showKo(); }).catch(bad);
+          API('decline').then(function(r){ if(r.thamGiaThay) showSub(r); else if(r.xacNhan) showOk(r.thoiGianXN||''); else showKo(); }).catch(bad);
         });
       }
       out.appendChild(cf);
@@ -255,13 +258,13 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       var m=el('div','metrics four');
       metric(m, o.total, 'Tổng nhân sự'); metric(m, o.nv, 'Nhân viên'); metric(m, o.dot1, 'Đợt 1 - 29/12'); metric(m, o.dot2, 'Đợt 2 - 30/12');
       box.appendChild(m);
-      box.appendChild(el('div','msg '+(o.xn===o.total?'ok':'warn'),'Đã xác nhận tham gia: '+o.xn+' / '+o.total+' người. Danh sách chi tiết xem trong tab "Theo dõi xác nhận" của Google Sheet.'));
+      box.appendChild(el('div','msg '+((o.xn+(o.thay||0))===o.total?'ok':'warn'),'Đã xác nhận tham gia: '+o.xn+' / '+o.total+' người, tham gia (người thay): '+(o.thay||0)+', không tham gia chờ thay: '+(o.khong||0)+'. Danh sách chi tiết xem trong tab "Theo dõi xác nhận" của Google Sheet.'));
       box.appendChild(el('div','note','Tổng nhân sự gồm '+o.nv+' nhân viên, '+o.gd+' giám đốc siêu thị và '+o.lanhdao+' Giám đốc miền. Giám đốc và Giám đốc miền tính ở Đợt 1 nhưng dự cả 2 ngày.'));
       box.appendChild(el('h3','','Theo siêu thị'));
       o.stores.forEach(function(s){
         var r=el('div','srow'); r.appendChild(el('span','a',s.store));
         var g=el('div','g'), b=el('div','ovbar'), f=el('i'); f.style.width=Math.round(100*s.d1/Math.max(1,s.d1+s.d2))+'%'; b.appendChild(f); g.appendChild(b); r.appendChild(g);
-        r.appendChild(el('span','c',s.d1+' / '+s.d2+' · XN '+s.xn+(s.swaps?' · đổi '+s.swaps:'')+(s.renames?' · tên '+s.renames:''))); box.appendChild(r);
+        r.appendChild(el('span','c',s.d1+' / '+s.d2+' · XN '+s.xn+(s.thay?' · thay '+s.thay:'')+(s.swaps?' · đổi '+s.swaps:'')+(s.renames?' · tên '+s.renames:''))); box.appendChild(r);
       });
       box.appendChild(el('div','note','Thanh đỏ là Đợt 1, vàng là Đợt 2. Số bên phải: Đợt 1 / Đợt 2 và số lượt đã đổi.'));
       box.appendChild(el('h3','','Theo nhóm chức danh'));
@@ -374,17 +377,29 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       eb.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); state.editing=(state.editing===r.maNV?null:r.maNV); render(); });
       nm.appendChild(eb);
     }
+    if(r.xnKhoa){
+      var lb=el('button','edit lockb','✎ Đổi tên (chỉ admin)'); lb.type='button';
+      lb.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); show($('appMsg'),'warn',disp(r).main+' đã xác nhận tham gia nên chỉ admin được đổi tên. Vui lòng liên hệ admin.'); window.scrollTo(0,0); });
+      nm.appendChild(lb);
+    }
+    if(r.hoanTac){
+      var ub=el('button','edit undo', r.thamGiaThay?'↶ Hoàn tác (admin)':'↶ Hoàn tác'); ub.type='button';
+      ub.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); undo(r); });
+      nm.appendChild(ub);
+    }
     var hasRep=!!disp(r).rep;
     if(r.daThay&&!hasRep) nm.appendChild(el('span','tag moi','Đã thay'));
     t.appendChild(nm);
     t.appendChild(repLine(r));
     t.appendChild(el('div','s',r.chucDanh));
-    if(r.daThay&&!hasRep) t.appendChild(el('div','s','Trước đó: '+r.goc+(r.ghiChu?' · '+r.ghiChu:'')));
+    if(r.daThay&&!hasRep) t.appendChild(el('div','s','Trước đó: '+r.goc));
+    if(r.ghiChu) t.appendChild(el('div','gc','Ghi chú: '+r.ghiChu));
     var tags=el('div');
     if(r.maXe && r.maXe!=='Tự di chuyển') tags.appendChild(el('span','tag',r.maXe+(r.loaiXe?' ('+r.loaiXe+')':'')));
     if(r.ban) tags.appendChild(el('span','tag','Bàn '+r.ban));
     if(r.xacNhan) tags.appendChild(el('span','tag xn','Đã xác nhận'));
-    else if(r.khongThamGia) tags.appendChild(el('span','tag','Không tham gia'));
+    else if(r.thamGiaThay) tags.appendChild(el('span','tag sub','Tham gia (người thay)'));
+    else if(r.khongThamGia) tags.appendChild(el('span','tag ko','Không tham gia, chờ thay'));
     t.appendChild(tags);
     if(!r.swappable && r.lockReason) t.appendChild(el('div','s','Khóa: '+r.lockReason));
     d.appendChild(t);
@@ -392,6 +407,18 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     wrap.appendChild(d);
     if(state.editing===r.maNV) wrap.appendChild(renameBox(r));
     return wrap;
+  }
+  function undo(r){
+    var who=disp(r).main, msg=r.thamGiaThay
+      ? 'Hoàn tác chỗ của '+who+'?\n\nGỡ người thay ('+(disp(r).rep||r.hoTen)+') khỏi danh sách và bàn xe, trả '+who+' về đúng chỗ cũ với trạng thái Chưa trả lời để xác nhận lại.'
+      : 'Hoàn tác cho '+who+'?\n\nTrạng thái về Chưa trả lời, người này được chọn lại Xác nhận hoặc Không tham gia.';
+    if(!window.confirm(msg)) return;
+    state.busy=true; show($('appMsg'),'warn','Đang hoàn tác...');
+    call(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'undo',store:state.store,code:state.code,id:r.maNV})})
+      .then(function(j){ apply(j); show($('appMsg'),'ok',j.message||'Đã hoàn tác.'); if(j.receipt) showReceipt(j.receipt); })
+      .catch(function(e){ show($('appMsg'),'err',e.message); return load().catch(function(){}); })
+      .then(function(){ state.busy=false; updateBar(); });
   }
   function renameBox(r){
     var f=el('div','rn'); f.appendChild(el('h4','','Đổi tên thay thế'));
@@ -401,7 +428,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     var ni=document.createElement('input'); ni.type='text'; ni.maxLength=60; ni.placeholder='Nguyễn Văn A'; ni.autocomplete='off'; f.appendChild(ni);
     f.appendChild(el('label','f','Ghi chú (không bắt buộc)'));
     var no=document.createElement('input'); no.type='text'; no.maxLength=100; no.placeholder='Nhân viên mới, chưa có trong danh sách'; no.autocomplete='off'; f.appendChild(no);
-    f.appendChild(el('div','msg warn','Chỉ đổi tên hiển thị. Mã NV, đợt, bàn và xe giữ nguyên.'));
+    f.appendChild(el('div','msg warn','Chỉ đổi tên hiển thị. Mã NV, đợt, bàn và xe giữ nguyên. Người thay tính là Tham gia (người thay), không cần xác nhận; ghi chú "Thay ..." tự động thêm.'));
     var em=el('div'); f.appendChild(em);
     var row=el('div','row'); row.style.marginTop='8px';
     var cb=el('button','sec','Hủy'), sb=el('button','','Lưu tên mới'); sb.style.flex='1';
