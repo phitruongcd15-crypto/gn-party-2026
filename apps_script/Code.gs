@@ -316,6 +316,20 @@ function exportRows_() {
   return { ok: true, rows: out, at: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') };
 }
 
+// Xuất danh sách từng siêu thị (chỉ admin). Có Mã NV, theo mẫu file YEP_Danh_sach_tung_sieu_thi.
+function exportList_() {
+  var t = readTable_(ss_().getSheetByName(SHEET_DATA)), out = [];
+  t.rows.forEach(function (r) {
+    var ten = str_(r['Họ tên']), goc = str_(r['Tên ban đầu']), da = !!goc && goc !== ten;
+    out.push({
+      stt: str_(r['STT']), maNV: str_(r['Mã NV']), hoTen: da ? goc : ten, thayThe: da ? ten : '', chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
+      dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']),
+      tenBan: str_(r['Tên bàn']), nhomCD: str_(r['Nhóm chức danh']), nhom: str_(r['Nhóm'])
+    });
+  });
+  return { ok: true, rows: out, at: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') };
+}
+
 // ===================== WEB APP =====================
 function doGet(e) {
   IS_ADMIN = false;
@@ -330,6 +344,11 @@ function doGet(e) {
       var e1 = checkCode_('ADMIN', p.code);
       if (e1) return json_({ ok: false, error: e1 });
       return json_(exportRows_());
+    }
+    if (p.action === 'exportlist') {
+      var e2 = checkCode_('ADMIN', p.code);
+      if (e2) return json_({ ok: false, error: e2 });
+      return json_(exportList_());
     }
     if (p.action === 'lookup') return json_(lookup_(p.ma));
     if (p.action === 'search') return json_(searchName_(p.q, p.store));
