@@ -304,6 +304,18 @@ function lookupRef_(ref) {
   return { ok: false, error: 'Không tìm thấy.' };
 }
 
+// Xuất danh sách trạng thái xác nhận (chỉ admin). Không trả Mã NV.
+function exportRows_() {
+  var t = readTable_(ss_().getSheetByName(SHEET_DATA)), out = [];
+  t.rows.forEach(function (r) {
+    out.push({
+      sieuThi: str_(r['Siêu thị']), hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']),
+      cat: catOf_(r), goc: str_(r['Tên ban đầu']), ghiChu: str_(r['Ghi chú thay']), tg: str_(r['Thời gian xác nhận']), nhom: str_(r['Nhóm'])
+    });
+  });
+  return { ok: true, rows: out, at: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') };
+}
+
 // ===================== WEB APP =====================
 function doGet(e) {
   IS_ADMIN = false;
@@ -313,6 +325,11 @@ function doGet(e) {
       var e0 = checkCode_('ADMIN', p.code);
       if (e0) return json_({ ok: false, error: e0 });
       return json_(buildOverview_());
+    }
+    if (p.action === 'export') {
+      var e1 = checkCode_('ADMIN', p.code);
+      if (e1) return json_({ ok: false, error: e1 });
+      return json_(exportRows_());
     }
     if (p.action === 'lookup') return json_(lookup_(p.ma));
     if (p.action === 'search') return json_(searchName_(p.q, p.store));
