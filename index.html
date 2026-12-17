@@ -291,10 +291,46 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     var t=el('table'), tr=el('tr'); head.forEach(function(h){tr.appendChild(el('th','',h))}); t.appendChild(tr);
     rows.forEach(function(r){var x=el('tr'); r.forEach(function(c){x.appendChild(el('td','',String(c)))}); t.appendChild(x)}); return t;
   }
+
+  // ---------- xuất Excel (admin)
+  function loadScript(u){return new Promise(function(res,rej){if(window.XLSX)return res();var x=document.createElement('script');x.src=u;x.onload=res;x.onerror=function(){rej(new Error('Không tải được thư viện xuất Excel. Kiểm tra mạng rồi thử lại.'))};document.head.appendChild(x)})}
+  function exportXlsx(btn){
+    var old=btn.textContent; btn.disabled=true; btn.textContent='Đang xuất...';
+    Promise.all([call(q('action=export&code='+encodeURIComponent(state.code))), loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js')]).then(function(a){
+      var j=a[0], R=j.rows, X=window.XLSX, wb=X.utils.book_new();
+      var NAME={xn:'Đã xác nhận tham gia',thay:'Tham gia (người thay)',khong:'Đã xác nhận không tham gia, chưa có người thay',chua:'Chưa xác nhận'};
+      var cnt=function(rs){var c={xn:0,thay:0,khong:0,chua:0}; rs.forEach(function(r){c[r.cat]++}); return c};
+      var pct=function(n,t){return t?n/t:0};
+      var sheet=function(name,aoa,w,pcols){var ws=X.utils.aoa_to_sheet(aoa); ws['!cols']=w.map(function(x){return{wch:x}}); if(pcols){for(var r=1;r<aoa.length;r++)pcols.forEach(function(c){var a=X.utils.encode_cell({r:r,c:c}); if(ws[a]&&typeof ws[a].v==='number')ws[a].z='0.0%'})} X.utils.book_append_sheet(wb,ws,name)};
+      var all=cnt(R), n=R.length;
+      sheet('Tổng quan',[['Số liệu lúc',j.at],['Tổng nhân sự',n],[NAME.xn,all.xn],[NAME.thay,all.thay],[NAME.khong,all.khong],[NAME.chua,all.chua],['% không tham gia (người gốc không đi)',pct(all.khong+all.thay,n)],['% không tham gia (đã trừ người thay)',pct(all.khong,n)]],[48,22]);
+      var ws0=wb.Sheets['Tổng quan']; ['B7','B8'].forEach(function(a){ws0[a].z='0.0%'});
+      var stores=[]; R.forEach(function(r){if(stores.indexOf(r.sieuThi)<0)stores.push(r.sieuThi)});
+      var rec=[], blocks=[['Cả 2 ngày',null],['Ngày 29/12 (Đợt 1)','Đợt 1'],['Ngày 30/12 (Đợt 2)','Đợt 2']];
+      blocks.forEach(function(b,bi){
+        if(bi)rec.push([]); rec.push([b[0]]);
+        rec.push(['Siêu thị','Tổng','Đã xác nhận tham gia','Tham gia (người thay)','Đã xác nhận không tham gia, chưa có người thay','Chưa xác nhận','% không tham gia (người gốc không đi)','% không tham gia (đã trừ người thay)']);
+        var rs=b[1]?R.filter(function(r){return r.dot===b[1]}):R;
+        stores.concat(['TỔNG']).forEach(function(s){var sub=s==='TỔNG'?rs:rs.filter(function(r){return r.sieuThi===s}); var c=cnt(sub),t=sub.length; rec.push([s,t,c.xn,c.thay,c.khong,c.chua,pct(c.khong+c.thay,t),pct(c.khong,t)])});
+      });
+      var wsr=X.utils.aoa_to_sheet(rec); wsr['!cols']=[26,8,14,14,22,14,20,20].map(function(x){return{wch:x}});
+      for(var r=0;r<rec.length;r++)[6,7].forEach(function(c){var a=X.utils.encode_cell({r:r,c:c}); if(wsr[a]&&typeof wsr[a].v==='number')wsr[a].z='0.0%'});
+      X.utils.book_append_sheet(wb,wsr,'Recap');
+      var list=function(cat,extra){var rows=[['STT','Siêu thị','Họ tên','Chức danh','Đợt','Ngày'].concat(extra.map(function(e){return e[0]}))], i=0;
+        R.filter(function(r){return r.cat===cat}).forEach(function(r){i++; rows.push([i,r.sieuThi,r.hoTen,r.chucDanh,r.dot,r.ngay].concat(extra.map(function(e){return r[e[1]]})))}); return rows};
+      sheet('Chưa xác nhận',list('chua',[]),[6,24,28,26,8,12]);
+      sheet('Tham gia (người thay)',list('thay',[['Người gốc','goc'],['Ghi chú','ghiChu']]),[6,24,28,26,8,12,28,50]);
+      sheet('Không tham gia',list('khong',[['Thời gian báo','tg']]),[6,24,28,26,8,12,20]);
+      var d=new Date(), z=function(v){return String(v).padStart(2,'0')};
+      X.writeFile(wb,'YEP_Xac_nhan_va_recap_'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())+'.xlsx');
+      btn.disabled=false; btn.textContent=old;
+    }).catch(function(e){btn.disabled=false; btn.textContent=old; var b=$('ovBody'); var m=b.querySelector('.exmsg'); if(m)m.remove(); var d=el('div','msg err exmsg',e.message); b.insertBefore(d,b.firstChild)});
+  }
   function loadOverview(){
     var box=$('ovBody');
     call(q('action=overview&code='+encodeURIComponent(state.code))).then(function(o){
       clear(box);
+      var xb0=el('button','sec','Xuất Excel (recap và danh sách)'); xb0.style.marginBottom='10px'; xb0.addEventListener('click',function(){exportXlsx(xb0)}); box.appendChild(xb0);
       box.appendChild(el('div','msg '+(o.locked?'warn':'ok'), o.locked ? 'Đã hết hạn đổi ('+fmtLock(o.lockAt)+').' : 'Được đổi đến '+fmtLock(o.lockAt)+'.'));
       var m=el('div','metrics four');
       metric(m, o.total, 'Tổng nhân sự'); metric(m, o.nv, 'Nhân viên'); metric(m, o.dot1, 'Đợt 1 - 29/12'); metric(m, o.dot2, 'Đợt 2 - 30/12');
