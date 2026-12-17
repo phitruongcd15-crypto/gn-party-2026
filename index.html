@@ -87,6 +87,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .rep{margin-top:4px;line-height:1.3}
 .chip{display:inline-block;max-width:100%;padding:3px 10px;border-radius:99px;background:#FCEBEB;border:1px solid #F09595;color:#B00000;font-size:.8rem;font-weight:600}
 .chip b{font-weight:700;color:#D00000}
+.mlist{margin-top:6px}.mr{display:flex;align-items:center;gap:8px;padding:10px 6px;border-bottom:1px solid #F0DDBC;cursor:pointer}.mr>div{flex:1}.mr b{font-weight:600}.mr small{display:block;color:var(--mut);font-size:.78rem}.mr:active{background:#FDE9B8}
 .srch{margin:10px 0 2px}.srch input{width:100%}
 .cf{margin-top:12px;border-top:2px dashed var(--gold2);padding-top:12px;text-align:center}
 .cf.done{color:#27500A}.cf.ko{color:#444}.cf button{width:100%}.cf .q{font-weight:600;margin-bottom:8px}.cf .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cf button.no{background:transparent;color:#333;border:1px solid #999}
@@ -105,9 +106,12 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   <section id="tabMe">
     <div class="card">
       <h3 class="t0">Tra cứu thông tin của bạn</h3>
-      <label class="f" for="maNV">Mã nhân viên</label>
-      <input id="maNV" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Ví dụ: 6012345">
-      <div class="row" style="margin-top:12px"><button id="meBtn">Xem thông tin</button></div>
+      <label class="f" for="maNV">Mã nhân viên hoặc họ tên</label>
+      <input id="maNV" autocomplete="off" maxlength="60" placeholder="Ví dụ: 6012345 hoặc Nguyễn Thu Lan">
+      <label class="f" for="meStore" style="margin-top:10px">Siêu thị</label>
+      <select id="meStore"><option value="">Tất cả siêu thị</option></select>
+      <div class="note">Chọn siêu thị nếu muốn thu hẹp kết quả tìm theo tên. Để mặc định sẽ tìm trong cả danh sách.</div>
+      <div class="row" style="margin-top:12px"><button id="meBtn">Tìm</button></div>
       <div id="meOut"></div>
       <div class="note">Cần đổi đợt? Liên hệ giám đốc hoặc hành chính siêu thị của bạn.</div>
     </div>
@@ -197,14 +201,50 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   $('tabBtnSt').addEventListener('click', function(){tab('st')});
 
   // ---------- của tôi
+  var meList=[], meShown=5;
   function lookupMe(){
-    var out=$('meOut'), ma=$('maNV').value.replace(/\s+/g,'');
-    if(!ma){show(out,'warn','Vui lòng nhập mã nhân viên.');return}
+    var out=$('meOut'), raw=$('maNV').value.trim(), ma=raw.replace(/\s+/g,'');
+    if(!raw){show(out,'warn','Nhập mã nhân viên hoặc họ tên.');return}
     show(out,'ok','Đang tra cứu...');
-    call(q('action=lookup&ma='+encodeURIComponent(ma))).then(function(j){
-      var p=j.p; clear(out);
+    if(/^\d+$/.test(ma)){
+      call(q('action=lookup&ma='+encodeURIComponent(ma))).then(function(j){renderMe(j.p)}).catch(function(e){show(out,'err',e.message)});
+    } else {
+      if(raw.length<2){show(out,'warn','Gõ ít nhất 2 ký tự.');return}
+      call(q('action=search&q='+encodeURIComponent(raw)+'&store='+encodeURIComponent($('meStore').value))).then(function(j){
+        meList=j.items||[]; meShown=5; renderList(j.total||0);
+      }).catch(function(e){show(out,'err',e.message)});
+    }
+  }
+  function renderList(total){
+    var out=$('meOut'); clear(out);
+    if(!meList.length){show(out,'warn','Không tìm thấy ai. Thử gõ ít chữ hơn hoặc chọn "Tất cả siêu thị".');return}
+    out.appendChild(el('div','note','Tìm thấy '+total+' người'+(total>meList.length?' (hiện '+meList.length+' người đầu, gõ thêm để thu hẹp)':'')+'. Bấm vào tên của bạn.'));
+    var box=el('div','mlist');
+    meList.slice(0,meShown).forEach(function(it){
+      var r=el('div','mr'), l=el('div'); l.appendChild(el('b','',it.ten));
+      var sub=it.sieuThi+' · '+it.dot;
+      if(it.loai==='thay') sub+=' · thay cho '+it.doiVoi;
+      if(it.loai==='bi-thay') sub+=' · đã có người thay: '+it.doiVoi;
+      l.appendChild(el('small','',sub)); r.appendChild(l);
+      if(it.loai==='thay') r.appendChild(el('span','tag sub','Người thay'));
+      if(it.loai==='bi-thay') r.appendChild(el('span','tag ch','Đã có người thay'));
+      r.addEventListener('click', function(){
+        show(out,'ok','Đang mở...');
+        call(q('action=ref&ref='+encodeURIComponent(it.ref))).then(function(j){renderMe(j.p,true)}).catch(function(e){show(out,'err',e.message)});
+      });
+      box.appendChild(r);
+    });
+    out.appendChild(box);
+    if(meList.length>meShown){var mb=el('button','sec','Xem thêm'); mb.style.marginTop='8px'; mb.addEventListener('click',function(){meShown+=10; renderList(total)}); out.appendChild(mb);}
+  }
+  function renderMe(p,fromList){
+    var out=$('meOut');
+    {
+      clear(out);
+      if(fromList){var bk=el('button','sec','← Quay lại danh sách'); bk.style.marginBottom='8px'; bk.addEventListener('click',function(){renderList(meList.length)}); out.appendChild(bk);}
+
       var t=el('div','ticket'), t1=el('div','tk1'), l=el('div');
-      l.appendChild(el('small','','Mã NV '+p.maNV)); l.appendChild(el('div','nm',disp(p).main)); l.appendChild(repLine(p)); l.appendChild(el('div','sb',p.chucDanh+' · '+p.sieuThi));
+      if(!p.chiXem) l.appendChild(el('small','','Mã NV '+p.maNV)); l.appendChild(el('div','nm',disp(p).main)); l.appendChild(repLine(p)); l.appendChild(el('div','sb',p.chucDanh+' · '+p.sieuThi));
       var d=el('div','dot'); d.appendChild(el('small','',p.dot)); d.appendChild(el('b','',(p.ngay||'').slice(0,5)));
       t1.appendChild(l); t1.appendChild(d); t.appendChild(t1);
       var t2=el('div','tk2'), x=el('div'), bn=el('div');
@@ -219,7 +259,8 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
         cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
       var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+String(gcx).replace(/\s*\[(admin|siêu thị)\]/g,function(m,w){return ', bởi '+(w==='admin'?'admin':'hành chính')}))); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
       var showOk=function(t){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
-      if(p.xacNhan) showOk(p.thoiGianXN);
+      if(p.chiXem){ cf.className='cf'; cf.appendChild(el('div','note','Để xác nhận hoặc báo không tham gia, nhập mã nhân viên của bạn ở ô tìm kiếm.')); }
+      else if(p.xacNhan) showOk(p.thoiGianXN);
       else if(p.thamGiaThay) showSub();
       else if(p.khongThamGia) showKo();
       else {
@@ -237,7 +278,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
         });
       }
       out.appendChild(cf);
-    }).catch(function(e){show(out,'err',e.message)});
+    }
   }
   function setOv(on){ $('app').classList.toggle('ovmode', on); $('ovBody').classList.toggle('hide', !on); $('ovBtn').textContent=on?'Danh sách':'Tổng quan'; if(on) loadOverview(); }
   $('ovBtn').addEventListener('click', function(){ setOv(!$('app').classList.contains('ovmode')); });
@@ -285,6 +326,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 
   // ---------- theo siêu thị
   (C.STORES||[]).forEach(function(s){var o=el('option','',s); o.value=s; $('store').appendChild(o)});
+  (C.STORES||[]).forEach(function(n){var o=el('option','',n); o.value=n; $('meStore').appendChild(o)});
   (function(){var o=el('option','','admin (quản trị)'); o.value='admin'; $('store').appendChild(o)})();
 
   function load(){
