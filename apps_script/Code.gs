@@ -47,6 +47,14 @@ function stateOf_(row) {
   return 'chua';
 }
 
+/** Nhóm hiển thị 4 loại: xn (người gốc xác nhận), thay (có người thay, đã hoặc chưa xác nhận), khong (không tham gia chưa có người thay), chua (chưa trả lời). */
+function catOf_(row) {
+  var z = stateOf_(row), goc = str_(row['Tên ban đầu']);
+  if (z === 'khong') return 'khong';
+  if (z === 'thay' || (z === 'xn' && goc && goc !== str_(row['Họ tên']))) return 'thay';
+  return z === 'xn' ? 'xn' : 'chua';
+}
+
 var IS_ADMIN = false; // chỉ bật khi nhập đúng mật khẩu ADMIN (lưu trong tab Mã siêu thị, không nằm trong code)
 function isLocked_(nowMs, lockAtMs) { return !IS_ADMIN && nowMs > lockAtMs; }
 
@@ -116,7 +124,7 @@ function viewRow_(row, locked) {
     renamable: !locked && (!reason || IS_ADMIN) && !(stt === 'xn' && !IS_ADMIN),
     xnKhoa: !locked && !reason && stt === 'xn' && !IS_ADMIN,
     hoanTac: (stt === 'khong' && !locked) || (stt === 'thay' && IS_ADMIN),
-    trangThai: stt, thamGiaThay: stt === 'thay',
+    trangThai: stt, nhomTT: catOf_(row), tgXN: str_(row['Thời gian xác nhận']), thamGiaThay: stt === 'thay',
     goc: str_(row['Tên ban đầu']), ghiChu: str_(row['Ghi chú thay']), thayThe: str_(row['Người thay thế']),
     xacNhan: stt === 'xn', khongThamGia: stt === 'khong',
     daThay: !!str_(row['Tên ban đầu']) && str_(row['Tên ban đầu']) !== str_(row['Họ tên'])
@@ -203,7 +211,7 @@ function buildView_(store) {
 function buildOverview_() {
   var lockMs = new Date(LOCK_AT).getTime();
   var t = readTable_(ss_().getSheetByName(SHEET_DATA)), rows = t.rows;
-  var o = { xn: 0, thay: 0, khong: 0, ok: true, locked: isLocked_(Date.now(), lockMs), lockAt: LOCK_AT, groups: GROUPS, total: rows.length, nv: 0, gd: 0, lanhdao: 0, dot1: 0, dot2: 0, stores: [], byGroup: {}, buses: [] };
+  var o = { xn: 0, thay: 0, khong: 0, chua: 0, ok: true, locked: isLocked_(Date.now(), lockMs), lockAt: LOCK_AT, groups: GROUPS, total: rows.length, nv: 0, gd: 0, lanhdao: 0, dot1: 0, dot2: 0, stores: [], byGroup: {}, buses: [] };
   var st = {}, bus = {}, order = [];
   var swaps = {}, renames = {};
   var log = ss_().getSheetByName(SHEET_LOG);
@@ -219,10 +227,10 @@ function buildOverview_() {
     if (dot === 'Đợt 1') o.dot1++; else if (dot === 'Đợt 2') o.dot2++;
     if (!o.byGroup[g]) o.byGroup[g] = { d1: 0, d2: 0 };
     if (dot === 'Đợt 1') o.byGroup[g].d1++; else if (dot === 'Đợt 2') o.byGroup[g].d2++;
-    var stt = stateOf_(r), daXN = stt === 'xn'; if (daXN) o.xn++; else if (stt === 'thay') o.thay++; else if (stt === 'khong') o.khong++;
+    var stt = stateOf_(r), cat = catOf_(r), daXN = cat === 'xn'; o[cat]++;
     if (nhom === 'Lãnh đạo') return;
     if (!st[s]) { st[s] = { store: s, d1: 0, d2: 0, xe: '', xn: 0, thay: 0, swaps: swaps[s] || 0, renames: renames[s] || 0 }; order.push(s); }
-    if (daXN) st[s].xn++; else if (stt === 'thay') st[s].thay++;
+    if (daXN) st[s].xn++; else if (cat === 'thay') st[s].thay++;
     if (dot === 'Đợt 1') st[s].d1++; else if (dot === 'Đợt 2') st[s].d2++;
     if (nhom === 'Nhân viên' && xe) st[s].xe = xe;
     if (xe && xe.charAt(0) === 'X') {
@@ -548,30 +556,32 @@ function refreshTabs_() {
   put(sm, 1, 1, out); sm.setFrozenRows(1);
 
   // ---- Theo dõi xác nhận
-  var xs = sheet(SHEET_XN), o2 = [['Siêu thị', 'Tổng', 'Đã xác nhận', 'Tham gia (người thay)', 'Chưa xác nhận', 'Tỷ lệ tham gia']], tt = 0, tc = 0, ts = 0;
-  stores.forEach(function (s) {
-    var n = 0, c = 0, sb = 0;
-    rows.forEach(function (r) { if (str_(r['Siêu thị']) === s) { n++; var z = stateOf_(r); if (z === 'xn') c++; else if (z === 'thay') sb++; } });
-    tt += n; tc += c; ts += sb; o2.push([s, n, c, sb, n - c - sb, n ? (c + sb) / n : 0]);
-  });
-  var all = rows.length, allc = rows.filter(function (r) { return stateOf_(r) === 'xn'; }).length, alls = rows.filter(function (r) { return stateOf_(r) === 'thay'; }).length;
-  o2.push(['TỔNG (cả Văn phòng chính)', all, allc, alls, all - allc - alls, all ? (allc + alls) / all : 0]);
+  var xs = sheet(SHEET_XN), o2 = [['Siêu thị', 'Tổng', 'Đã xác nhận tham gia', 'Tham gia (người thay)', 'Đã xác nhận không tham gia, chưa có người thay', 'Chưa xác nhận (chưa trả lời)', '% không tham gia (người gốc)', '% không tham gia (đã trừ người thay)']];
+  function line_(name, L) {
+    var n = L.length, c = { xn: 0, thay: 0, khong: 0, chua: 0 };
+    L.forEach(function (r) { c[catOf_(r)]++; });
+    return [name, n, c.xn, c.thay, c.khong, c.chua, n ? (c.khong + c.thay) / n : 0, n ? c.khong / n : 0];
+  }
+  stores.forEach(function (s) { o2.push(line_(s, rows.filter(function (r) { return str_(r['Siêu thị']) === s; }))); });
+  o2.push(line_('TỔNG (cả Văn phòng chính)', rows));
   put(xs, 1, 1, o2);
-  xs.getRange(2, 6, o2.length - 1, 1).setNumberFormat('0%');
+  xs.getRange(2, 7, o2.length - 1, 2).setNumberFormat('0.0%');
   xs.setFrozenRows(1);
-  var pend = [['Mã NV', 'Họ tên', 'Chức danh', 'Siêu thị', 'Đợt đi', 'Trạng thái']], subs = [['Mã NV', 'Người đi (thay)', 'Tên ban đầu', 'Siêu thị', 'Đợt đi', 'Ghi chú']];
+  var pend = [['Mã NV', 'Họ tên', 'Chức danh', 'Siêu thị', 'Đợt đi', 'Trạng thái']], kho = [['Mã NV', 'Họ tên', 'Chức danh', 'Siêu thị', 'Đợt đi', 'Lúc báo']], subs = [['Mã NV', 'Người đi (thay)', 'Tên ban đầu', 'Siêu thị', 'Đợt đi', 'Ghi chú']];
   rows.forEach(function (r) {
-    var z = stateOf_(r);
-    if (z === 'chua' || z === 'khong') pend.push([str_(r['Mã NV']), str_(r['Họ tên']), str_(r['Chức danh']), str_(r['Siêu thị']), str_(r['Đợt đi']), z === 'khong' ? ST_NO : 'Chưa trả lời']);
-    else if (z === 'thay') subs.push([str_(r['Mã NV']), str_(r['Họ tên']), str_(r['Tên ban đầu']), str_(r['Siêu thị']), str_(r['Đợt đi']), str_(r['Ghi chú thay'])]);
+    var z = catOf_(r), base = [str_(r['Mã NV']), str_(r['Họ tên']), str_(r['Chức danh']), str_(r['Siêu thị']), str_(r['Đợt đi'])];
+    if (z === 'chua') pend.push(base.concat(['Chưa trả lời']));
+    else if (z === 'khong') kho.push(base.concat([str_(r['Thời gian xác nhận'])]));
+    else if (z === 'thay') subs.push([base[0], base[1], str_(r['Tên ban đầu']), base[3], base[4], str_(r['Ghi chú thay'])]);
   });
-  var nKo = pend.filter(function (x, i) { return i > 0 && x[5] === ST_NO; }).length;
-  xs.getRange(1, 8).setValue('CHƯA XÁC NHẬN: ' + (pend.length - 1) + ' người (trong đó KHÔNG THAM GIA, chưa có người thay: ' + nKo + ')');
-  xs.getRange(2, 8, 1, 1).setNumberFormat('@');
-  put(xs, 3, 8, pend);
-  pend.forEach(function (x, i) { if (i > 0 && x[5] === ST_NO) xs.getRange(3 + i, 8, 1, 6).setFontColor('#C00000'); });
-  xs.getRange(1, 15).setValue('THAM GIA (NGƯỜI THAY): ' + (subs.length - 1) + ' chỗ, người thay không cần xác nhận');
-  put(xs, 3, 15, subs);
+  xs.getRange(1, 10).setValue('CHƯA XÁC NHẬN: ' + (pend.length - 1) + ' người');
+  xs.getRange(2, 10, 1, 1).setNumberFormat('@');
+  put(xs, 3, 10, pend);
+  xs.getRange(1, 17).setValue('ĐÃ XÁC NHẬN KHÔNG THAM GIA, CHƯA CÓ NGƯỜI THAY: ' + (kho.length - 1) + ' người');
+  put(xs, 3, 17, kho);
+  xs.getRange(4, 17, Math.max(kho.length - 1, 1), 6).setFontColor('#C00000');
+  xs.getRange(1, 24).setValue('THAM GIA (NGƯỜI THAY): ' + (subs.length - 1) + ' chỗ, người thay không cần xác nhận');
+  put(xs, 3, 24, subs);
 }
 
 /** Xóa và tạo lại 2 tab tổng hợp (dùng khi cần sửa công thức). Không đụng tới Danh sách và Lịch sử đổi. */
