@@ -259,7 +259,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
         if(p.nhom==='Nhân viên') cf.appendChild(rep());
         cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
       var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+String(gcx).replace(/\s*\[(admin|siêu thị)\]/g,function(m,w){return ', bởi '+(w==='admin'?'admin':'hành chính')}))); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
-      var showOk=function(t){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
+      var showOk=function(t){ t=String(t||''); var adm=/\[admin\]/.test(t); t=t.replace(/\s*\[admin\]/,'')+(adm&&t?' (admin xác nhận)':''); clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
       if(p.chiXem){ cf.className='cf'; cf.appendChild(el('div','note','Để xác nhận hoặc báo không tham gia, nhập mã nhân viên của bạn ở ô tìm kiếm.')); }
       else if(p.xacNhan) showOk(p.thoiGianXN);
       else if(p.thamGiaThay) showSub();
@@ -494,7 +494,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     else if(r.nhomTT==='khong') tags.appendChild(el('span','tag ko','Đã xác nhận không tham gia, chưa có người thay'));
     else tags.appendChild(el('span','tag ch','Chưa xác nhận'));
     t.appendChild(tags);
-    if(r.tgXN && r.xacNhan) t.appendChild(el('div','s','Xác nhận lúc '+r.tgXN+', bởi chính người tham gia'));
+    if(r.tgXN && r.xacNhan) t.appendChild(el('div','s','Xác nhận lúc '+String(r.tgXN).replace(/\s*\[admin\]/,'')+(/\[admin\]/.test(r.tgXN)?', bởi admin':', bởi chính người tham gia')));
     if(r.tgXN && r.khongThamGia) t.appendChild(el('div','gc','Báo không tham gia lúc '+r.tgXN+', chờ siêu thị nhập người thay'));
     if(!r.swappable && r.lockReason) t.appendChild(el('div','s','Khóa: '+r.lockReason));
     d.appendChild(t);
