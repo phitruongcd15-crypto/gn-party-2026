@@ -135,6 +135,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
           <select id="adminStore" class="hide" style="width:auto;margin:0"></select>
           <button class="sec hide" id="ovBtn" style="padding:10px 14px">Tổng quan</button>
           <button class="sec hide" id="exBtn" style="padding:10px 14px">Xuất Excel</button>
+          <button class="sec hide" id="exBtn2" style="padding:10px 14px">Xuất DS siêu thị</button>
           <span class="row"><button class="sec" id="reloadBtn">Tải lại</button><button class="sec" id="logoutBtn">Thoát</button></span>
         </div>
         <div id="ovBody" class="hide">Đang tải...</div>
@@ -284,6 +285,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   function setOv(on){ $('app').classList.toggle('ovmode', on); $('ovBody').classList.toggle('hide', !on); $('ovBtn').textContent=on?'Danh sách':'Tổng quan'; if(on) loadOverview(); }
   $('ovBtn').addEventListener('click', function(){ setOv(!$('app').classList.contains('ovmode')); });
   $('exBtn').addEventListener('click', function(){ exportXlsx($('exBtn')); });
+  $('exBtn2').addEventListener('click', function(){ exportStores($('exBtn2')); });
   $('meBtn').addEventListener('click', lookupMe);
   $('maNV').addEventListener('keydown', function(e){if(e.key==='Enter')lookupMe()});
 
@@ -327,6 +329,30 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       X.writeFile(wb,'YEP_Xac_nhan_va_recap_'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())+'.xlsx');
       btn.disabled=false; btn.textContent=old;
     }).catch(function(e){btn.disabled=false; btn.textContent=old; var b=$('ovBody'); var m=b.querySelector('.exmsg'); if(m)m.remove(); var d=el('div','msg err exmsg',e.message); b.insertBefore(d,b.firstChild)});
+  }
+
+  function exportStores(btn){
+    var old=btn.textContent; btn.disabled=true; btn.textContent='Đang xuất...';
+    Promise.all([call(q('action=exportlist&code='+encodeURIComponent(state.code))), loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js')]).then(function(a){
+      var j=a[0], R=j.rows, X=window.XLSX, wb=X.utils.book_new(), day=j.at.slice(0,10);
+      var H=['STT','Mã NV','Họ tên','Chức danh','Đợt đi','Ngày','Mã xe','Vai trò xe','Bàn','Tên bàn','Nhóm chức danh','Người thay thế'];
+      var W=[6,11,28,34,9,12,9,12,6,48,28,28];
+      var names=(C.STORES||[]).slice();
+      names.forEach(function(st){
+        var rs=R.filter(function(r){return r.sieuThi===st}).map(function(r,i){r.__i=i;return r}).sort(function(a,b){return (a.dot<b.dot?-1:a.dot>b.dot?1:0)||((+a.ban||0)-(+b.ban||0))||(a.__i-b.__i)}), xe='';
+        rs.forEach(function(r){if(r.nhom==='Nhân viên'&&r.maXe&&r.maXe.charAt(0)==='X')xe=r.maXe});
+        var last=5+rs.length, n1=rs.filter(function(r){return r.dot==='Đợt 1'}).length, n2=rs.filter(function(r){return r.dot==='Đợt 2'}).length;
+        var aoa=[['YEP WinMart Tây Bắc Bộ - Siêu thị '+st],['Đợt 1: 29/12/2026 · Đợt 2: 30/12/2026 · Lưng Đồi Camping, Thanh Thủy, Phú Thọ'],['Đợt 1:',n1,'Đợt 2: ',n2],['Xe: '+(xe||'-')+'. Danh sách tại ngày '+day+' (đồng bộ Google Sheet); cột Họ tên giữ người cũ, cột Người thay thế là người đi thay. Nếu có đổi đợt, xem trên web.'],H];
+        rs.forEach(function(r,i){aoa.push([i+1,r.maNV,r.hoTen,r.chucDanh,r.dot,r.ngay,r.maXe,r.vaiTro||'',r.ban===''?'':(isNaN(+r.ban)?r.ban:+r.ban),r.tenBan,r.nhomCD,r.thayThe||''])});
+        var ws=X.utils.aoa_to_sheet(aoa);
+        ws['B3']={t:'n',v:n1,f:'COUNTIF(E6:E'+last+',"Đợt 1")'}; ws['D3']={t:'n',v:n2,f:'COUNTIF(E6:E'+last+',"Đợt 2")'};
+        ws['!cols']=W.map(function(x){return{wch:x}});
+        X.utils.book_append_sheet(wb,ws,st.slice(0,31));
+      });
+      var d=new Date(), z=function(v){return String(v).padStart(2,'0')};
+      X.writeFile(wb,'YEP_Danh_sach_tung_sieu_thi_'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())+'.xlsx');
+      btn.disabled=false; btn.textContent=old;
+    }).catch(function(e){btn.disabled=false; btn.textContent=old; var b=$('ovBody'); var m=b.querySelector('.exmsg'); if(m)m.remove(); var dd=el('div','msg err exmsg',e.message); b.insertBefore(dd,b.firstChild)});
   }
   function loadOverview(){
     var box=$('ovBody');
@@ -551,14 +577,14 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   }
 
   $('loginBtn').addEventListener('click', function(){
-    var sel=$('store').value; state.code=$('code').value.trim().toUpperCase(); state.admin=false; $('adminStore').classList.add('hide'); setOv(false); $('ovBtn').classList.add('hide'); $('exBtn').classList.add('hide');
+    var sel=$('store').value; state.code=$('code').value.trim().toUpperCase(); state.admin=false; $('adminStore').classList.add('hide'); setOv(false); $('ovBtn').classList.add('hide'); $('exBtn').classList.add('hide'); $('exBtn2').classList.add('hide');
     if(!state.code){ show($('loginMsg'),'err','Vui lòng nhập mã truy cập.'); return; }
     show($('loginMsg'),'warn','Đang kiểm tra...'); $('loginBtn').disabled=true;
     var first = (sel==='admin')
       ? call(q('store=admin&code='+encodeURIComponent(state.code))).then(function(j){
           state.admin=true; var ad=$('adminStore'); clear(ad);
           j.stores.forEach(function(n){var o=el('option','',n); o.value=n; ad.appendChild(o)});
-          ad.classList.remove('hide'); $('ovBtn').classList.remove('hide'); $('exBtn').classList.remove('hide'); state.store=j.stores[0]; ad.value=state.store;
+          ad.classList.remove('hide'); $('ovBtn').classList.remove('hide'); $('exBtn').classList.remove('hide'); $('exBtn2').classList.remove('hide'); state.store=j.stores[0]; ad.value=state.store;
         })
       : Promise.resolve().then(function(){ state.store=sel; });
     first.then(load).then(function(){ show($('loginMsg'),'',''); })
@@ -569,7 +595,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   $('code').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
   $('reloadBtn').addEventListener('click', function(){ show($('appMsg'),'',''); load().catch(function(e){ show($('appMsg'),'err',e.message); }); });
   $('logoutBtn').addEventListener('click', function(){
-    state.code=''; state.admin=false; setOv(false); $('ovBtn').classList.add('hide'); $('exBtn').classList.add('hide'); $('adminStore').classList.add('hide'); $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
+    state.code=''; state.admin=false; setOv(false); $('ovBtn').classList.add('hide'); $('exBtn').classList.add('hide'); $('exBtn2').classList.add('hide'); $('adminStore').classList.add('hide'); $('app').classList.add('hide'); $('loginCard').classList.remove('hide'); $('code').value=''; show($('loginMsg'),'','');
   });
   $('swapBtn').addEventListener('click', function(){
     var a=find(state.a), b=find(state.b); if(!a||!b) return;
