@@ -246,24 +246,62 @@ function buildOverview_() {
   return o;
 }
 
-// Tra cứu cá nhân: chỉ trả về thông tin của đúng 1 người theo Mã NV (không liệt kê danh sách).
+// Tra cứu cá nhân: chỉ trả về thông tin của đúng 1 người (theo Mã NV, hoặc theo STT khi chọn từ kết quả tìm tên).
+function pOf_(r, hideMa) {
+  var stt = stateOf_(r);
+  return {
+    maNV: hideMa ? '' : str_(r['Mã NV']), hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
+    dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), loaiXe: str_(r['Loại xe']),
+    vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm']),
+    xacNhan: stt === 'xn', thoiGianXN: str_(r['Thời gian xác nhận']), thayThe: str_(r['Người thay thế']), goc: str_(r['Tên ban đầu']),
+    khongThamGia: stt === 'khong', thamGiaThay: stt === 'thay', trangThai: stt, ghiChu: str_(r['Ghi chú thay']),
+    chiXem: !!hideMa
+  };
+}
+
 function lookup_(ma) {
   ma = str_(ma).replace(/\s+/g, '');
   if (!/^\d{3,10}$/.test(ma)) return { ok: false, error: 'Mã nhân viên chỉ gồm chữ số (3-10 số).' };
   var t = readTable_(ss_().getSheetByName(SHEET_DATA));
   for (var i = 0; i < t.rows.length; i++) {
     var r = t.rows[i];
-    if (str_(r['Mã NV']) === ma) {
-      return { ok: true, p: {
-        maNV: ma, hoTen: str_(r['Họ tên']), chucDanh: str_(r['Chức danh']), sieuThi: str_(r['Siêu thị']),
-        dot: str_(r['Đợt đi']), ngay: str_(r['Ngày']), maXe: str_(r['Mã xe']), loaiXe: str_(r['Loại xe']),
-        vaiTro: str_(r['Vai trò xe']), ban: str_(r['Bàn']), tenBan: str_(r['Tên bàn']), nhom: str_(r['Nhóm']),
-        xacNhan: stateOf_(r) === 'xn', thoiGianXN: str_(r['Thời gian xác nhận']), thayThe: str_(r['Người thay thế']), goc: str_(r['Tên ban đầu']),
-        khongThamGia: stateOf_(r) === 'khong', thamGiaThay: stateOf_(r) === 'thay', trangThai: stateOf_(r), ghiChu: str_(r['Ghi chú thay'])
-      } };
-    }
+    if (str_(r['Mã NV']) === ma) return { ok: true, p: pOf_(r, false) };
   }
   return { ok: false, error: 'Không tìm thấy mã nhân viên này. Kiểm tra lại hoặc hỏi quản lý siêu thị.' };
+}
+
+function normVi_(x) {
+  return str_(x).toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// Tìm theo họ tên (không dấu, một phần tên). Khớp cả Họ tên (người đi thực tế) và Tên ban đầu (người đã được thay).
+// Chỉ trả tên, siêu thị, đợt và mã tham chiếu (STT). Không trả Mã NV.
+function searchName_(qs, store) {
+  var key = normVi_(qs);
+  if (key.length < 2) return { ok: false, error: 'Gõ ít nhất 2 ký tự.' };
+  var st = str_(store);
+  var t = readTable_(ss_().getSheetByName(SHEET_DATA)), out = [];
+  for (var i = 0; i < t.rows.length; i++) {
+    var r = t.rows[i];
+    if (st && str_(r['Siêu thị']) !== st) continue;
+    var ten = str_(r['Họ tên']), goc = str_(r['Tên ban đầu']), daThay = !!goc && goc !== ten;
+    var hitTen = normVi_(ten).indexOf(key) >= 0, hitGoc = daThay && normVi_(goc).indexOf(key) >= 0;
+    if (!hitTen && !hitGoc) continue;
+    out.push({
+      ref: str_(r['STT']), ten: hitTen ? ten : goc, sieuThi: str_(r['Siêu thị']), dot: str_(r['Đợt đi']),
+      loai: hitTen ? (daThay ? 'thay' : '') : 'bi-thay', doiVoi: hitTen ? (daThay ? goc : '') : ten
+    });
+  }
+  out.sort(function (a, b) { return a.ten < b.ten ? -1 : a.ten > b.ten ? 1 : 0; });
+  return { ok: true, total: out.length, items: out.slice(0, 30) };
+}
+
+function lookupRef_(ref) {
+  ref = str_(ref);
+  if (!/^\d{1,6}$/.test(ref)) return { ok: false, error: 'Mã tham chiếu không hợp lệ.' };
+  var t = readTable_(ss_().getSheetByName(SHEET_DATA));
+  for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['STT']) === ref) return { ok: true, p: pOf_(t.rows[i], true) };
+  return { ok: false, error: 'Không tìm thấy.' };
 }
 
 // ===================== WEB APP =====================
@@ -277,6 +315,8 @@ function doGet(e) {
       return json_(buildOverview_());
     }
     if (p.action === 'lookup') return json_(lookup_(p.ma));
+    if (p.action === 'search') return json_(searchName_(p.q, p.store));
+    if (p.action === 'ref') return json_(lookupRef_(p.ref));
     if (!p.store) return json_({ ok: true, stores: storeList_() });
     var store = str_(p.store);
     if (store.toLowerCase() === 'admin') store = 'ADMIN';
