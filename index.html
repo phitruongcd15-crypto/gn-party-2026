@@ -79,7 +79,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .mbox .id b{color:var(--ink);letter-spacing:.5px}
 .edit{background:#E3F0FC;border:0;color:#1659A8;font-size:.8rem;font-weight:600;padding:3px 10px;margin-left:8px;border-radius:99px;vertical-align:middle;cursor:pointer;white-space:nowrap}
 .edit:active{background:#CFE3F8}
-.tag.moi{background:#FFF1CC;color:#6B4A00;margin-left:4px}.tag.xn{background:#E7F3DA;color:#27500A}.tag.ko{background:#FCE4E4;color:#8C1D1D}.tag.sub{background:#E7F3DA;color:#27500A}
+.tag.moi{background:#FFF1CC;color:#6B4A00;margin-left:4px}.tag.xn{background:#E7F3DA;color:#27500A}.tag.ko{background:#FCE4E4;color:#8C1D1D}.tag.sub{background:#DDEBFA;color:#0C447C}.tag.ch{background:#EEE;color:#555}.sbar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.sc{font:inherit;font-size:.78rem;border:1px solid #ddd;background:#fff;border-radius:999px;padding:3px 10px;cursor:pointer}.sc b{font-weight:700}.sc.on{border-color:#C0392B;box-shadow:0 0 0 1px #C0392B}
 .gc{color:#B00000;font-size:.78rem}.edit.lockb{background:#EEE;color:#888}.edit.undo{background:#FFF1CC;color:#6B4A00}
 .rn{border:1.5px solid var(--red);border-radius:12px;padding:12px;margin:6px 0 10px;background:#fff}
 .rn h4{margin:0 0 8px;font-size:.95rem;color:var(--red)}
@@ -159,7 +159,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 (function(){
   var C = window.GN_CONFIG || {};
   var $ = function(id){return document.getElementById(id)};
-  var state = {editing:null, store:'', code:'', rows:[], groups:[], locked:false, a:null, b:null, busy:false};
+  var state = {editing:null, store:'', code:'', rows:[], groups:[], locked:false, a:null, b:null, busy:false, filter:''};
 
   function el(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e}
   function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
@@ -217,7 +217,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       var showKo=function(r){ clear(cf); cf.className='cf ko'; cf.appendChild(el('b','','Đã ghi nhận: bạn không tham gia.'));
         if(p.nhom==='Nhân viên') cf.appendChild(rep());
         cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
-      var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+gcx)); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
+      var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+String(gcx).replace(/\s*\[(admin|siêu thị)\]/g,function(m,w){return ', bởi '+(w==='admin'?'admin':'hành chính')}))); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
       var showOk=function(t){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
       if(p.xacNhan) showOk(p.thoiGianXN);
       else if(p.thamGiaThay) showSub();
@@ -258,7 +258,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       var m=el('div','metrics four');
       metric(m, o.total, 'Tổng nhân sự'); metric(m, o.nv, 'Nhân viên'); metric(m, o.dot1, 'Đợt 1 - 29/12'); metric(m, o.dot2, 'Đợt 2 - 30/12');
       box.appendChild(m);
-      box.appendChild(el('div','msg '+((o.xn+(o.thay||0))===o.total?'ok':'warn'),'Đã xác nhận tham gia: '+o.xn+' / '+o.total+' người, tham gia (người thay): '+(o.thay||0)+', không tham gia chờ thay: '+(o.khong||0)+'. Danh sách chi tiết xem trong tab "Theo dõi xác nhận" của Google Sheet.'));
+      box.appendChild(el('div','msg '+((o.chua||0)+(o.khong||0)===0?'ok':'warn'),'Tổng '+o.total+' người. Đã xác nhận tham gia: '+o.xn+', tham gia (người thay): '+(o.thay||0)+', đã xác nhận không tham gia chưa có người thay: '+(o.khong||0)+', chưa xác nhận: '+(o.chua||0)+'. Danh sách chi tiết xem trong tab "Theo dõi xác nhận" của Google Sheet.'));
       box.appendChild(el('div','note','Tổng nhân sự gồm '+o.nv+' nhân viên, '+o.gd+' giám đốc siêu thị và '+o.lanhdao+' Giám đốc miền. Giám đốc và Giám đốc miền tính ở Đợt 1 nhưng dự cả 2 ngày.'));
       box.appendChild(el('h3','','Theo siêu thị'));
       o.stores.forEach(function(s){
@@ -307,6 +307,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     return e+(a.length-i)+(b.length-j)<=1;
   }
   function matchRow(r,qs){
+    if(state.filter && r.nhomTT!==state.filter) return false;
     if(!qs.length) return true;
     var text=norm([r.hoTen,r.thayThe,r.goc,r.maNV].join(' ')), words=text.split(' ');
     return qs.every(function(t){
@@ -334,6 +335,17 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     var d=$('dash'); clear(d);
     var m=el('div','metrics'); metric(m, state.rows.length,'Tổng'); metric(m, byDot('Đợt 1').length,'Đợt 1 (gồm GĐ)'); metric(m, byDot('Đợt 2').length,'Đợt 2');
     d.appendChild(m);
+    var NH=[['xn','Đã xác nhận tham gia','xn'],['thay','Tham gia (người thay)','sub'],['khong','Đã xác nhận không tham gia, chưa có người thay','ko'],['chua','Chưa xác nhận (chưa trả lời)','ch']];
+    var sb=el('div','sbar');
+    NH.forEach(function(x){
+      var c=state.rows.filter(function(r){return r.nhomTT===x[0]}).length;
+      var b=el('button','sc'+(state.filter===x[0]?' on':'')); b.type='button';
+      b.appendChild(el('span','tag '+x[2],x[1])); b.appendChild(document.createTextNode(' ')); b.appendChild(el('b','',String(c)));
+      b.addEventListener('click',function(){ state.filter=(state.filter===x[0]?'':x[0]); render(); });
+      sb.appendChild(b);
+    });
+    d.appendChild(sb);
+    if(state.filter) d.appendChild(el('div','note','Đang lọc theo trạng thái. Bấm lại ô đã chọn để bỏ lọc.'));
     var gr=[]; state.groups.forEach(function(g){
       var a=state.rows.filter(function(r){return grp(r)===g&&r.dot==='Đợt 1'}).length, b=state.rows.filter(function(r){return grp(r)===g&&r.dot==='Đợt 2'}).length;
       if(a||b) gr.push([g,a,b]);
@@ -362,6 +374,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     var qi=$('qInfo'); if(qi) qi.textContent=qTokens().length?(shown?'Tìm thấy '+shown+' người.':'Không tìm thấy. Thử gõ ít chữ hơn hoặc bỏ dấu.'):'';
     updateBar();
   }
+  function fmtGc(g){ return String(g).replace(/\s*\[(admin|siêu thị)\]/g,function(m,w){ return ', bởi '+(w==='admin'?'admin':'hành chính'); }); }
   var NAME_RE=/^[\p{L}\p{M}][\p{L}\p{M} .'’\-]{1,59}$/u;
   function person(r,g,n){
     var wrap=el('div');
@@ -393,14 +406,17 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     t.appendChild(repLine(r));
     t.appendChild(el('div','s',r.chucDanh));
     if(r.daThay&&!hasRep) t.appendChild(el('div','s','Trước đó: '+r.goc));
-    if(r.ghiChu) t.appendChild(el('div','gc','Ghi chú: '+r.ghiChu));
+    if(r.ghiChu) t.appendChild(el('div','gc','Ghi chú: '+fmtGc(r.ghiChu)));
     var tags=el('div');
     if(r.maXe && r.maXe!=='Tự di chuyển') tags.appendChild(el('span','tag',r.maXe+(r.loaiXe?' ('+r.loaiXe+')':'')));
     if(r.ban) tags.appendChild(el('span','tag','Bàn '+r.ban));
-    if(r.xacNhan) tags.appendChild(el('span','tag xn','Đã xác nhận'));
-    else if(r.thamGiaThay) tags.appendChild(el('span','tag sub','Tham gia (người thay)'));
-    else if(r.khongThamGia) tags.appendChild(el('span','tag ko','Không tham gia, chờ thay'));
+    if(r.nhomTT==='xn') tags.appendChild(el('span','tag xn','Đã xác nhận tham gia'));
+    else if(r.nhomTT==='thay'){ if(r.xacNhan) tags.appendChild(el('span','tag xn','Đã xác nhận tham gia')); tags.appendChild(el('span','tag sub','Tham gia (người thay)')); }
+    else if(r.nhomTT==='khong') tags.appendChild(el('span','tag ko','Đã xác nhận không tham gia, chưa có người thay'));
+    else tags.appendChild(el('span','tag ch','Chưa xác nhận'));
     t.appendChild(tags);
+    if(r.tgXN && r.xacNhan) t.appendChild(el('div','s','Xác nhận lúc '+r.tgXN+', bởi chính người tham gia'));
+    if(r.tgXN && r.khongThamGia) t.appendChild(el('div','gc','Báo không tham gia lúc '+r.tgXN+', chờ siêu thị nhập người thay'));
     if(!r.swappable && r.lockReason) t.appendChild(el('div','s','Khóa: '+r.lockReason));
     d.appendChild(t);
     if(r.thuTu) d.appendChild(chip(r));
