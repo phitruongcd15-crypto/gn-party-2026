@@ -123,7 +123,7 @@ function viewRow_(row, locked) {
     swappable: !reason && !locked, lockReason: reason,
     renamable: !locked && (!reason || IS_ADMIN) && !(stt === 'xn' && !IS_ADMIN),
     xnKhoa: !locked && !reason && stt === 'xn' && !IS_ADMIN,
-    hoanTac: (stt === 'khong' && !locked) || (stt === 'thay' && IS_ADMIN),
+    hoanTac: IS_ADMIN && (stt === 'khong' || stt === 'thay'),
     trangThai: stt, nhomTT: catOf_(row), tgXN: str_(row['Thời gian xác nhận']), thamGiaThay: stt === 'thay',
     goc: str_(row['Tên ban đầu']), ghiChu: str_(row['Ghi chú thay']), thayThe: str_(row['Người thay thế']),
     xacNhan: stt === 'xn', khongThamGia: stt === 'khong',
@@ -527,6 +527,7 @@ function doRename_(sh, t, store, body) {
 
 /** Hoàn tác: (1) 'Không tham gia, chờ thay' về Chưa trả lời để họ chọn lại: siêu thị (trước hạn khóa) hoặc admin; (2) chỗ đã có người thay: CHỈ admin, gỡ người thay và trả người gốc về chỗ cũ, trạng thái Chưa trả lời. */
 function doUndo_(sh, t, store, body) {
+  if (!IS_ADMIN) return { ok: false, error: 'Chỉ admin được hoàn tác để khóa danh sách đăng ký. Vui lòng liên hệ admin.' };
   if (isLocked_(Date.now(), new Date(LOCK_AT).getTime())) return { ok: false, error: 'Đã quá hạn đổi. Vui lòng liên hệ admin để hoàn tác.' };
   var id = str_(body.id), p = null;
   for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['Mã NV']) === id) { p = t.rows[i]; break; }
