@@ -26,5 +26,5 @@ function word(){var i=document.getElementById('w'),t=i.value.trim();if(!t)return
 function ans(i){if(sent[ST.qi])return;sent[ST.qi]=1;post({a:'ans',id:ID,qi:ST.qi,c:i}).then(()=>{V=0;poll()})}
 function poll(){var p={a:'s',v:V};if(ID)p.id=ID;api(p).then(r=>{if(!r.same){ST=r;V=r.v;
   var f=document.activeElement&&document.activeElement.id==='w';if(!f||!ST.me||ST.phase!=='cloud')render()}}).catch(()=>{})}
-if(!GAME_API)$('<h1>Chưa cấu hình</h1>');else{if(ID)poll();else joinView();setInterval(function(){if(ID)poll()},3500+Math.random()*1500)}
+if(!GAME_API)$('<h1>Chưa cấu hình</h1>');else{if(ID)poll();else joinView();setInterval(function(){if(ID)poll()},5000+Math.random()*3000)}
 </script></body></html>
