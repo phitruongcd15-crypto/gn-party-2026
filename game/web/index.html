@@ -1,0 +1,30 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YEP 2026 - Game</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap" id="app"></div>
+<script src="config.js"></script><script>
+var A=document.getElementById('app'),ID=localStorage.getItem('yep_id')||'',ST=null,V=0,sent={};
+function $(h){A.innerHTML=h}function api(p){return fetch(GAME_API+'?'+new URLSearchParams(p)).then(r=>r.json())}
+function post(b){return fetch(GAME_API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(r=>r.json())}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function joinView(){var o=STORES.map(s=>'<option>'+esc(s)+'</option>').join('');
+ $('<h1>🏇 YEP 2026</h1><div class="card"><input id="n" maxlength="24" placeholder="Tên của bạn" value="'+esc(localStorage.getItem('yep_n')||'')+'"><select id="s">'+o+'</select><button onclick="join()">Vào chơi</button></div>')}
+function join(){var n=document.getElementById('n').value.trim(),s=document.getElementById('s').value;if(!n)return;
+ post({a:'join',n:n,s:s,id:ID}).then(r=>{if(r.id){ID=r.id;localStorage.setItem('yep_id',ID);localStorage.setItem('yep_n',n);V=0;poll()}})}
+function render(){var d=ST,m=d.me;if(!m){return joinView()}
+ var h='<div class="muted">'+esc(m.n)+' · '+esc(m.s)+' · '+m.p+' điểm</div>';
+ if(d.phase==='lobby')h+='<h1>Chờ ban tổ chức bắt đầu...</h1><div class="card">Đã có '+d.n+' người vào</div>';
+ else if(d.phase==='cloud'){h+='<h1>'+esc(CLOUD_Q)+'</h1><div class="card"><input id="w" maxlength="20" placeholder="Gõ ngắn gọn (tối đa 20 ký tự)"><button id="wb" onclick="word()" '+(m.w>=3?'disabled':'')+'>Gửi ('+m.w+'/3)</button></div>'}
+ else if(d.phase==='race'||d.phase==='reveal'){var q=d.q,done=m.a===d.qi;
+  h+='<h1>Câu '+(d.qi+1)+'</h1><div class="card big">'+esc(q.t)+'</div>';
+  q.o.forEach((x,i)=>{var dis=done||d.phase==='reveal';var mark=d.phase==='reveal'&&q.showAns===i?' ok':'';
+   h+='<button class="opt o'+i+mark+'" '+(dis?'disabled':'')+' onclick="ans('+i+')">'+esc(x)+'</button>'});
+  if(done&&d.phase==='race')h+='<div class="card">Đã gửi. Chờ câu tiếp theo...</div>';
+  if(d.phase==='reveal')h+='<div class="card '+(m.ok?'ok':'bad')+'">'+(m.a===d.qi?(m.ok?'Đúng rồi! Ngựa của bạn chạy tiếp':'Chưa đúng'):'Bạn chưa trả lời')+'</div>'}
+ else if(d.phase==='end')h+='<h1>Kết thúc</h1><div class="card big">'+m.p+' điểm</div><div class="muted">'+(d.winner?'Về nhất: '+esc(d.winner):'')+'</div>';
+ $(h)}
+function word(){var i=document.getElementById('w'),t=i.value.trim();if(!t)return;document.getElementById('wb').disabled=true;
+ post({a:'word',id:ID,t:t}).then(()=>{V=0;poll()})}
+function ans(i){if(sent[ST.qi])return;sent[ST.qi]=1;post({a:'ans',id:ID,qi:ST.qi,c:i}).then(()=>{V=0;poll()})}
+function poll(){var p={a:'s',v:V};if(ID)p.id=ID;api(p).then(r=>{if(!r.same){ST=r;V=r.v;
+  var f=document.activeElement&&document.activeElement.id==='w';if(!f||!ST.me||ST.phase!=='cloud')render()}}).catch(()=>{})}
+if(!GAME_API)$('<h1>Chưa cấu hình</h1>');else{if(ID)poll();else joinView();setInterval(function(){if(ID)poll()},3500+Math.random()*1500)}
+</script></body></html>
