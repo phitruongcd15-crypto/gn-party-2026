@@ -1,14 +1,17 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YEP 2026 - Màn hình chiếu</title><link rel="stylesheet" href="style.css">
-<style>body{overflow-x:hidden}#bar{position:fixed;bottom:0;left:0;right:0;background:#3a0204e6;padding:6px;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
-#bar button{width:auto;padding:8px 14px;margin:0;font-size:14px}#st{padding:20px 28px 80px}
-.cloud{position:relative;height:70vh}.cloud span{position:absolute;font-weight:800;white-space:nowrap;transform:translate(-50%,-50%)}
-.lane{display:flex;align-items:center;height:46px;border-bottom:1px dashed #ffd67d55;position:relative}
-.lane .nm{width:230px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track{flex:1;position:relative;height:100%}
-.horse{position:absolute;top:2px;font-size:32px;transition:left 1s;transform:scaleX(-1)}.fin{position:absolute;right:0;top:0;bottom:0;width:8px;background:repeating-linear-gradient(#fff 0 8px,#000 8px 16px)}
-h2{font-size:34px;margin:0 0 10px;color:#ffd67d}.row{display:flex;gap:24px}.col{flex:1}.q{font-size:38px;font-weight:700;margin:10px 0}
-.qo{display:inline-block;width:48%;margin:.5%;padding:14px;border-radius:10px;font-size:26px}.qr{background:#fff;padding:12px;display:inline-block;border-radius:12px}
-</style></head><body><div id="st"></div><div id="bar"></div>
+<style>body{overflow-x:hidden}#st{padding:84px 32px 84px}
+#hd{position:fixed;top:0;left:0;right:0;height:64px;background:linear-gradient(180deg,#b3141b,#8c0d14);color:#fff;display:flex;align-items:center;gap:16px;padding:0 32px;z-index:5;box-shadow:0 2px 10px #0003}
+#hd b{font-size:24px}#hd i{font-style:italic;font-size:13px;letter-spacing:3px;color:#ffd67d;font-weight:700}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #eddccb;padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap;z-index:5;align-items:center}
+#bar button{width:auto;padding:8px 16px;margin:0;font-size:14px;border-radius:99px}
+.cloud{position:relative;margin:0 auto}.cloud span{position:absolute;font-weight:800;white-space:nowrap;transform:translate(-50%,-50%)}
+.lane{display:flex;align-items:center;height:48px;background:#fff;border:1px solid #eddccb;border-radius:12px;margin:6px 0;padding:0 12px;box-shadow:0 2px 6px #7a3b1a10}
+.lane .nm{width:250px;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track{flex:1;position:relative;height:100%;background:linear-gradient(90deg,#fff,#fbf2e8)}
+.horse{position:absolute;top:5px;font-size:32px;transition:left 1s;transform:scaleX(-1)}.fin{position:absolute;right:0;top:0;bottom:0;width:8px;background:repeating-linear-gradient(#3b1a16 0 8px,#fff 8px 16px)}
+h2{font-size:34px;margin:0 0 10px;color:#b3141b}.row{display:flex;gap:24px;align-items:center}.col{flex:1}.q{font-size:36px;font-weight:800;margin:10px 0 14px;color:#3b1a16}
+.qo{display:inline-block;width:48.5%;margin:.5%;padding:16px 18px;border-radius:14px;font-size:26px;color:#fff;box-shadow:0 3px 8px #0002}.qr{background:#fff;padding:14px;display:inline-block;border-radius:18px;border:1px solid #eddccb;box-shadow:0 6px 20px #7a3b1a22}
+</style></head><body><div id="hd"><b>Game mini</b><i>YEP 2026 · TÂY BẮC BỘ</i></div><div id="st"></div><div id="bar"></div>
 <script src="config.js"></script><script>
 var K=sessionStorage.getItem('yep_k')||'',D=null,S=document.getElementById('st'),B=document.getElementById('bar'),lastPhase='',cloudSig='';
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -18,7 +21,7 @@ function bar(){var bs=[['Sảnh chờ',"post({a:'phase',phase:'lobby'})"],['Đá
  B.innerHTML=bs.map(x=>'<button onclick="'+x[1].replace(/"/g,'&quot;')+'">'+x[0]+'</button>').join('')+'<span class="muted" id="inf"></span>'}
 function qr(){return '<div class="qr"><img src="qr.png" width="320" height="320" alt="QR"></div>'}
 function cloud(w){var W=Math.max(600,innerWidth-60),H=Math.round(innerHeight*0.68),max=w.length?w[0][1]:1,min=w.length?w[w.length-1][1]:1;
- var cols=['#ffd67d','#fff4e8','#f5b86b','#ffe9b8','#d4a663','#ffffff','#ffc857'],box=[],h='';
+ var cols=['#b3141b','#d9a441','#8c0d14','#c9561b','#a8761a','#7a1a22','#d1495b'],box=[],h='';
  w.forEach(function(x,i){var sz=Math.round(30+(max>min?90*(x[1]-min)/(max-min):40)),bw=x[0].length*sz*0.56+12,bh=sz*1.15,px=W/2,py=H/2;
   for(var t=0;t<4000;t++){var an=t*0.35,r=3+t*0.9;px=W/2+Math.cos(an)*r*1.6;py=H/2+Math.sin(an)*r*0.8;
    if(px-bw/2<0||px+bw/2>W||py-bh/2<0||py+bh/2>H)continue;
@@ -32,7 +35,7 @@ function render(){var d=D;if(!d)return;var h='';
  else{var q=d.q;h='<div class="muted">Câu '+(d.qi+1)+' · đã trả lời '+d.answered+'/'+d.total+'</div><div class="q">'+esc(q.t)+'</div>'+q.o.map((x,i)=>'<span class="qo o'+i+(q.showAns===i?' ok':'')+'">'+esc(x)+'</span>').join('')+race(d)+stores(d)}
  if(S.dataset.sig!==h){S.innerHTML=h;S.dataset.sig=h}document.getElementById('inf')&&(document.getElementById('inf').textContent=' '+d.phase+' · '+d.total+' người')}
 function race(d){return '<div style="margin-top:14px">'+d.top.map(function(r){var pct=Math.min(100,100*r[2]/d.goal);return '<div class="lane"><div class="nm">'+esc(r[0])+' <span class="muted">'+esc(r[1])+'</span></div><div class="track"><div class="horse" style="left:calc('+pct.toFixed(1)+'% - 40px)">🐎</div><div class="fin"></div></div></div>'}).join('')+'</div>'}
-function stores(d){var a=Object.keys(d.stores).map(k=>[k,d.stores[k]]).sort((x,y)=>y[1]-x[1]).slice(0,6);return '<div class="card"><b>Điểm theo siêu thị</b> '+a.map(x=>esc(x[0])+': '+x[1]).join(' · ')+'</div>'}
+function stores(d){var a=Object.keys(d.stores).map(k=>[k,d.stores[k]]).sort((x,y)=>y[1]-x[1]).slice(0,6);return '<div class="card"><b>Điểm theo siêu thị:</b> '+a.map(x=>esc(x[0])+': '+x[1]).join(' · ')+'</div>'}
 function poll(){fetch(GAME_API+'?a=host&k='+encodeURIComponent(K)).then(r=>r.json()).then(r=>{if(r.err){K=prompt('Mật khẩu host')||'';sessionStorage.setItem('yep_k',K);return}D=r;render()}).catch(()=>{})}
 if(!GAME_API)S.innerHTML='<h2>Chưa cấu hình GAME_API</h2>';else{if(!K){K=prompt('Mật khẩu host')||'';sessionStorage.setItem('yep_k',K)}bar();poll();setInterval(poll,1500)}
 </script></body></html>
