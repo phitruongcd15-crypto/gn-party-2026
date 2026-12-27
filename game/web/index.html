@@ -3,7 +3,7 @@
 <script src="config.js"></script><script>
 var A=document.getElementById('app'),ID=localStorage.getItem('yep_id')||'',ST=null,V=0,sent={};
 function $(h){A.innerHTML=h}function api(p){return fetch(GAME_API+'?'+new URLSearchParams(p)).then(r=>r.json())}
-function post(b){return fetch(GAME_API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(r=>r.json())}
+function post(b){return fetch(GAME_API+'?'+new URLSearchParams({d:JSON.stringify(b),_:Date.now()})).then(r=>r.json())}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function joinView(){var o=STORES.map(s=>'<option>'+esc(s)+'</option>').join('');
  $('<h1>🏇 YEP 2026</h1><div class="card"><input id="n" maxlength="24" placeholder="Tên của bạn" value="'+esc(localStorage.getItem('yep_n')||'')+'"><select id="s">'+o+'</select><button onclick="join()">Vào chơi</button></div>')}

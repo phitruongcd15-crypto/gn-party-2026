@@ -13,7 +13,7 @@ h2{font-size:34px;margin:0 0 10px;color:#ffd67d}.row{display:flex;gap:24px}.col{
 <script src="config.js"></script><script>
 var K=sessionStorage.getItem('yep_k')||'',D=null,S=document.getElementById('st'),B=document.getElementById('bar'),lastPhase='',cloudSig='';
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function post(b){b.k=K;return fetch(GAME_API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(r=>r.json())}
+function post(b){b.k=K;return fetch(GAME_API+'?'+new URLSearchParams({d:JSON.stringify(b),_:Date.now()})).then(r=>r.json())}
 function bar(){var bs=[['Sảnh chờ',"post({a:'phase',phase:'lobby'})"],['Đám mây từ',"post({a:'phase',phase:'cloud'})"],['Nạp câu hỏi',"post({a:'setup',qs:QUESTIONS,goal:GOAL,limit:LIMIT})"],
  ['Câu tiếp theo',"post({a:'next'})"],['Lộ đáp án',"post({a:'reveal'})"],['Kết thúc',"post({a:'phase',phase:'end'})"],['Chơi lại',"if(confirm('Xóa người chơi và điểm?'))post({a:'reset'})"]];
  B.innerHTML=bs.map(x=>'<button onclick="'+x[1].replace(/"/g,'&quot;')+'">'+x[0]+'</button>').join('')+'<span class="muted" id="inf"></span>'}
