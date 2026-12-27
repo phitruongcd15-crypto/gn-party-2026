@@ -3,7 +3,7 @@ window.GAME_API = "https://script.google.com/macros/s/AKfycbzgO_0DRw1opKUyJy5Mkr
 window.STORES = ["Việt Trì","Tuyên Quang","Phú Thọ","Yên Bái","Văn Quán","Quang Trung Hà Đông","Hà Đông","Royal City","Nguyễn Chí Thanh","Hoài Đức","Đan Phượng","Hòa Bình","Khách mời / BTC"];
 window.GOAL = 100;      // diem ve dich
 window.LIMIT = 20;      // giay moi cau
-window.CLOUD_Q = "Bạn mong chờ điều gì nhất ở YEP?";
+window.CLOUD_Q = "Điều ước của bạn trong năm 2027 là gì?";
 // Cau hoi mau, a = chi so dap an dung (0-3). Sua theo y BTC.
 window.QUESTIONS = [
  {t:"YEP 2026 tổ chức tại địa điểm nào?",o:["Lưng Đồi Camping","Hồ Tây","Sapa","Ba Vì"],a:0},
