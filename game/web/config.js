@@ -1,5 +1,5 @@
 // Dan URL Web app Apps Script sau khi deploy (khong phai bi mat). Khong ghi mat khau host o day.
-window.GAME_API = "";
+window.GAME_API = "https://script.google.com/macros/s/AKfycbzgO_0DRw1opKUyJy5Mkr5N3Ew5YQ74AWAOhdeHGvfjg0m2OkV2Xq9tM3snE5pCwFU3/exec";
 window.STORES = ["Việt Trì","Tuyên Quang","Phú Thọ","Yên Bái","Văn Quán","Quang Trung Hà Đông","Hà Đông","Royal City","Nguyễn Chí Thanh","Hoài Đức","Đan Phượng","Hòa Bình","Khách mời / BTC"];
 window.GOAL = 100;      // diem ve dich
 window.LIMIT = 20;      // giay moi cau
