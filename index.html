@@ -92,29 +92,73 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
 .cf{margin-top:12px;border-top:2px dashed var(--gold2);padding-top:12px;text-align:center}
 .cf.done{color:#27500A}.cf.ko{color:#444}.cf button{width:100%}.cf .q{font-weight:600;margin-bottom:8px}.cf .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cf button.no{background:transparent;color:#333;border:1px solid #999}
 .srow .a{width:130px;flex:none}.srow .c{width:150px;text-align:right;color:#5A4030;flex:none}.srow .g{flex:1}
+
+/* ===== Trang chủ kiểu cẩm nang ===== */
+body{background:#FDF5EC;padding-bottom:20px}
+header{position:sticky;top:0;z-index:20;padding:10px 16px;text-align:left;background:linear-gradient(180deg,#C42531,#A91F2A);box-shadow:0 2px 8px rgba(90,0,0,.2)}
+.hd{max-width:1000px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.brand b{display:block;color:#fff;font-size:1.02rem}.brand small{display:block;color:#F6D58A;font-style:italic;font-weight:600;letter-spacing:3px;font-size:.66rem}
+.tabs{display:flex;gap:4px;margin:0;background:none;border:0;overflow:visible;border-radius:0}
+.tabs button{flex:none;border:0;border-radius:12px;padding:9px 14px;color:#fff;font-size:.86rem;font-weight:600}
+.tabs button.on{background:#fff;color:var(--red)}
+main{max-width:1000px;padding:14px 12px 24px}
+.hero{position:relative;border-radius:18px;overflow:hidden;padding:30px 18px 52px;text-align:center;color:#fff;margin-bottom:12px;
+ background:radial-gradient(circle at 50% 100%,rgba(255,214,110,.75),transparent 45%),radial-gradient(circle at 15% 20%,rgba(255,200,90,.28),transparent 30%),radial-gradient(circle at 85% 15%,rgba(255,200,90,.28),transparent 30%),linear-gradient(160deg,#6E0712,#B31524 55%,#7A0A16)}
+.hero .k{font-size:.72rem;letter-spacing:3px;color:#FBE3C0}
+.hero h1{margin:8px 0 6px;font-family:"Playfair Display",Georgia,serif;font-style:italic;font-size:2.3rem;line-height:1.1;color:#FFDE8C;text-shadow:0 3px 10px rgba(0,0,0,.35)}
+.hero p{margin:0;font-size:.82rem}
+.date{position:absolute;left:14px;bottom:12px;background:#fff;color:var(--red);font-weight:600;font-size:.76rem;border-radius:999px;padding:4px 12px}
+.sec-t{margin:18px 0 8px;font-size:.95rem;font-weight:600;color:#5A1A14;border-left:4px solid var(--gold2);padding-left:8px}
+.hello{background:linear-gradient(145deg,#D4272F,#9E1B27);color:#fff;border-radius:18px;padding:18px 16px;box-shadow:0 8px 20px rgba(150,20,30,.25)}
+.hello .hi{font-size:.85rem}.hello .nm{font-size:1.5rem;font-weight:600;line-height:1.2;margin:2px 0}.hello .sb{font-size:.82rem;opacity:.9}
+.hello .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.hello .pill{background:rgba(255,255,255,.14);border-radius:999px;padding:4px 11px;font-size:.76rem;font-weight:600}
+.hello .pill.g{background:#FFD98A;color:#6B0A14}
+.hello .place{font-size:.82rem;margin:4px 0 12px}
+.boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.boxes>div{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);border-radius:12px;padding:9px}
+.boxes small{display:block;font-size:.7rem;opacity:.85}.boxes b{display:block;color:#FFDE8C;font-size:1.02rem}
+.hello .rep{margin:8px 0 0}
+.cf{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.tx{margin-top:10px;font-size:.9rem}.tx b{color:var(--red)}.don>b{color:var(--red);font-size:1.02rem}.don .note{margin-top:2px}.gio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.gio>div{background:var(--cream2);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}.gio small{display:block;font-size:.7rem;color:var(--mut)}.gio b{font-size:1.15rem;color:var(--red)}
+.tiles>:last-child:nth-child(odd){grid-column:1/-1}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:block;text-align:left;text-decoration:none;color:#fff;border:0;border-radius:16px;padding:14px;min-height:92px}
+.tile i{font-style:normal;font-size:1.4rem;display:block;margin-bottom:8px}.tile b{display:block;font-size:.95rem}.tile span{display:block;font-size:.72rem;opacity:.9;font-weight:400}
+.t1{background:linear-gradient(145deg,#DC3232,#A81F28)}.t2{background:linear-gradient(145deg,#E5AE4E,#B97F25)}.t3{background:linear-gradient(145deg,#EE7A34,#C9501C)}.t4{background:linear-gradient(145deg,#A8324A,#5F2733)}.t5{background:linear-gradient(145deg,#2F6E66,#1B423D)}.t6{background:linear-gradient(145deg,#8E2740,#4E1C2C)}
+.tl{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 14px}
+.tl>div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #F5E6C8;font-size:.88rem}.tl>div:last-child{border:0}
+.tl b{color:var(--red);width:46px;flex:none}
+details.tl{padding:0 14px}details.tl summary{cursor:pointer;padding:12px 0;font-weight:600;font-size:.9rem}
+details.tl ul{margin:0 0 12px;padding-left:18px;font-size:.88rem}
+body.has-me .hero,body.has-me #searchCard{display:none}
+@media(max-width:520px){.brand{width:100%}.tabs{width:100%}.tabs button{flex:1;padding:8px 4px}}
 </style>
 </head>
 <body>
-<header>
-  <span class="k">YEP WinMart Tây Bắc Bộ</span>
-  <h1>Tiệc cuối năm 2026</h1>
-  <p>Đợt 1: 29/12/2026 &middot; Đợt 2: 30/12/2026<br>Lưng Đồi Camping, Thanh Thủy, Phú Thọ</p>
-</header>
-<main>
+<header><div class="hd">
+  <div class="brand"><b>Year End Party 2026</b><small>WINMART TÂY BẮC BỘ</small></div>
   <div class="tabs"><button id="tabBtnMe" class="on">Của tôi</button><button id="tabBtnSt">Theo siêu thị</button></div>
-
+</div></header>
+<main>
   <section id="tabMe">
-    <div class="card">
+    <div class="hero">
+      <div class="k">YEP WINMART TÂY BẮC BỘ</div>
+      <h1>Tiệc cuối năm 2026</h1>
+      <p>Lưng Đồi Camping, Thanh Thủy, Phú Thọ</p>
+      <span class="date">29 và 30/12/2026</span>
+    </div>
+    <div class="card" id="searchCard">
       <h3 class="t0">Tra cứu thông tin của bạn</h3>
       <label class="f" for="maNV">Mã nhân viên hoặc họ tên</label>
       <input id="maNV" autocomplete="off" maxlength="60" placeholder="Ví dụ: 6012345 hoặc Nguyễn Thu Lan">
       <label class="f" for="meStore" style="margin-top:10px">Siêu thị</label>
       <select id="meStore"><option value="">Tất cả siêu thị</option></select>
-      <div class="note">Chọn siêu thị nếu muốn thu hẹp kết quả tìm theo tên. Để mặc định sẽ tìm trong cả danh sách.</div>
-      <div class="row" style="margin-top:12px"><button id="meBtn">Tìm</button></div>
-      <div id="meOut"></div>
-      <div class="note">Cần đổi đợt? Liên hệ giám đốc hoặc hành chính siêu thị của bạn.</div>
+      <div class="note">Chọn siêu thị nếu muốn thu hẹp kết quả tìm theo tên.</div>
+      <div class="row" style="margin-top:12px"><button id="meBtn" style="width:100%">Tìm</button></div>
     </div>
+    <div id="meOut"></div>
+    <div class="note">Cần đổi đợt? Liên hệ giám đốc hoặc hành chính siêu thị của bạn.</div>
   </section>
 
 
@@ -203,6 +247,51 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
   $('tabBtnSt').addEventListener('click', function(){tab('st')});
 
   // ---------- của tôi
+  function resetMe(){ document.body.classList.remove('has-me'); clear($('meOut')); $('maNV').value=''; meList=[]; window.scrollTo(0,0); }
+  var LICH=[['09:00','Check-in tại Lưng Đồi'],['09:10','Chụp ảnh tập thể và flycam (20 phút)'],['09:30','Kéo co: mỗi siêu thị một đội'],['10:30','Chụp ảnh cá nhân (20 phút)'],['10:50','Nghỉ giải lao, về chỗ ngồi'],['11:30','Tiệc trưa, ngồi theo số bàn đã xếp'],['12:30','Trao thưởng, văn nghệ, game mini, vòng quay may mắn, DJ "Lễ hội âm nhạc"'],['14:00','Nhảy sạp và chia tay'],['14:35','Kết thúc chương trình']];
+  // siêu thị: [xe, điểm đón, địa chỉ, tập trung, xuất phát, ghi chú]
+  var DON={
+    'Văn Quán':['X01','Văn Quán','Tòa CT7A-7B khu đô thị mới Văn Quán, Phường Hà Đông, Hà Nội','06:15','06:30'],
+    'Quang Trung Hà Đông':['X01','Văn Quán','Tòa CT7A-7B khu đô thị mới Văn Quán, Phường Hà Đông, Hà Nội','06:15','06:30','Bạn tự di chuyển đến điểm đón Văn Quán.'],
+    'Royal City':['X03','Royal City','Tầng hầm B2-R2, TTTM Royal City, 72 Nguyễn Trãi, Phường Thanh Xuân, Hà Nội','06:10','06:25'],
+    'Hà Đông':['X04','Hà Đông','Chung cư CT1 KĐT Xala, Phường Hà Đông, Hà Nội','05:10','05:25'],
+    'Nguyễn Chí Thanh':['X04','Nguyễn Chí Thanh','Tầng hầm BH, TTTM Vincom Center, 54A Nguyễn Chí Thanh, Phường Láng, Hà Nội','06:10','06:25'],
+    'Hoài Đức':['X05','Hoài Đức','Tầng 1,2,3 tòa nhà CT1A, KĐT Tân Tây Đô, xã Ô Diên, Hà Nội','06:35','06:50'],
+    'Đan Phượng':['X05','Hoài Đức','Tầng 1,2,3 tòa nhà CT1A, KĐT Tân Tây Đô, xã Ô Diên, Hà Nội','06:35','06:50','Bạn tự di chuyển đến điểm đón Hoài Đức.'],
+    'Tuyên Quang':['X06','Tuyên Quang','Tầng 2, TTTM Vincom Tuyên Quang, 260 đường Quang Trung, Tuyên Quang','06:15','06:30'],
+    'Việt Trì':['X07','Việt Trì','Tầng 2, TTTM Vincom Việt Trì Plaza, 2 đường Hùng Vương, Việt Trì','07:20','07:35'],
+    'Yên Bái':['X08','Yên Bái','TTTM Vincom Yên Bái, đường Thành Công, Yên Bái','05:40','05:55'],
+    'Phú Thọ':['X08','Phú Thọ (lên xe trên đường)','TTTM Vincom+ Phú Thọ, Phường Phú Thọ, Thị xã Phú Thọ','07:15','07:30'],
+    'Hòa Bình':['X09','Hòa Bình','Tầng 2 TTTM Vincom Plaza Hòa Bình, phường Hòa Bình','07:10','07:25']
+  };
+  var TRUONG={'Đợt 1':{X01:'Nguyễn Thị Phương',X03:'Đinh Thị Nhung',X04:'Vũ Thị Thủy',X05:'Nguyễn Thị Hồng Phượng',X06:'Đặng Đức Tài',X07:'Nguyễn Tiến Dũng',X08:'Hoàng Tiến Chiến',X09:'Đặng Huyền Trang'},
+    'Đợt 2':{X01:'Cấn Mạnh Tiến',X03:'Nguyễn Thị Mai',X04:'Nguyễn Thị Tân',X05:'Trần Hải Đức',X06:'Tô Thị Vân',X07:'Trần Thị Ngọc Liễu',X08:'Mai Thị Ngọc',X09:'Nguyễn Thị Huyền Trang'}};
+  function donCua(p){ var d=DON[p.sieuThi]; return (d && d[0]===p.maXe && !p.khongThamGia) ? d : null; }
+  var MON=['Súp gà','Nộm tai heo hoa chuối','Rau cải xào tỏi nấm hương','Dê tái chanh','Chả nướng','Tôm sú hấp','Cá chép om dưa','Gà hấp muối tiêu','Bò sốt vang bánh mì','Canh măng khô','Cơm','Xôi ruốc tím','Bưởi đỏ'];
+  function homeExtra(out,p){
+    var d=donCua(p);
+    if(d){
+      var st=el('div','sec-t','Điểm đón của bạn · xe '+d[0]); st.id='don'; st.style.scrollMarginTop='110px'; out.appendChild(st);
+      var c=el('div','card don'); c.appendChild(el('b','',d[1])); c.appendChild(el('div','note',d[2])); if(d[5]) c.appendChild(el('div','msg warn',d[5]));
+      var gio=el('div','gio'); [['Tập trung',d[3]],['Xuất phát',d[4]],['Đến Lưng Đồi','09:00']].forEach(function(x){var o=el('div'); o.appendChild(el('small','',x[0])); o.appendChild(el('b','',x[1])); gio.appendChild(o)}); c.appendChild(gio); var tx=(TRUONG[p.dot]||{})[d[0]]; if(tx){var q1=el('div','tx','Trưởng xe: '); q1.appendChild(el('b','',tx)); c.appendChild(q1)} out.appendChild(c);
+    }
+    out.appendChild(el('div','sec-t','Tiện ích'));
+    var g=el('div','tiles');
+    var tile=function(c,ic,ten,mo,href,go){ var a=el(href?'a':'button','tile '+c); if(href){a.href=href; if(/^http/.test(href)){a.target='_blank'; a.rel='noopener'}} else {a.type='button'; a.addEventListener('click',go)} a.appendChild(el('i','',ic)); a.appendChild(el('b','',ten)); a.appendChild(el('span','',mo)); g.appendChild(a) };
+    var to=function(id){return function(){var e=$(id); if(e.tagName==='DETAILS') e.open=true; e.scrollIntoView({behavior:'smooth'})}};
+    tile('t1','🚌','Xe đưa đón',d?'Tập trung '+d[3]:(p.maXe==='Tự di chuyển'?'Tự di chuyển':(p.maXe||'-')),null,d?to('don'):function(){window.scrollTo({top:0,behavior:'smooth'})});
+    tile('t4','🪑','Chỗ ngồi của tôi',p.tenBan||(p.ban?'Bàn '+p.ban:'Chưa xếp'),null,function(){window.scrollTo({top:0,behavior:'smooth'})});
+    tile('t2','🗓️','Lịch trình','Timeline cả ngày',null,to('lich'));
+    tile('t3','🍲','Thực đơn','Tiệc trưa 11:30',null,to('menu'));
+    tile('t6','📍','Đường đi','Bản đồ Lưng Đồi','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Lưng Đồi Camping Thanh Thủy Phú Thọ'));
+    tile('t5','🎮','Game mini','🔒 Cần mật khẩu của BTC','game/web/');
+    out.appendChild(g);
+    var t=el('div','sec-t','Lịch trình ngày '+(p.ngay||'').slice(0,5)); t.id='lich'; t.style.scrollMarginTop='110px'; out.appendChild(t);
+    var tl=el('div','tl'); LICH.forEach(function(x){var r=el('div'); r.appendChild(el('b','',x[0])); r.appendChild(el('span','',x[1])); tl.appendChild(r)}); out.appendChild(tl);
+    out.appendChild(el('div','sec-t','Thực đơn'));
+    var dt=el('details','tl'); dt.id='menu'; dt.style.scrollMarginTop='110px'; dt.appendChild(el('summary','','Xem 13 món tiệc trưa'));
+    var ul=el('ul'); MON.forEach(function(m){ul.appendChild(el('li','',m))}); dt.appendChild(ul); out.appendChild(dt);
+  }
   var meList=[], meShown=5;
   function lookupMe(){
     var out=$('meOut'), raw=$('maNV').value.trim(), ma=raw.replace(/\s+/g,'');
@@ -218,7 +307,7 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
     }
   }
   function renderList(total){
-    var out=$('meOut'); clear(out);
+    var out=$('meOut'); document.body.classList.remove('has-me'); clear(out);
     if(!meList.length){show(out,'warn','Không tìm thấy ai. Thử gõ ít chữ hơn hoặc chọn "Tất cả siêu thị".');return}
     out.appendChild(el('div','note','Tìm thấy '+total+' người'+(total>meList.length?' (hiện '+meList.length+' người đầu, gõ thêm để thu hẹp)':'')+'. Bấm vào tên của bạn.'));
     var box=el('div','mlist');
@@ -245,41 +334,27 @@ h3{font-size:.95rem;margin:16px 0 6px;color:var(--red)}
       clear(out);
       if(fromList){var bk=el('button','sec','← Quay lại danh sách'); bk.style.marginBottom='8px'; bk.addEventListener('click',function(){renderList(meList.length)}); out.appendChild(bk);}
 
-      var t=el('div','ticket'), t1=el('div','tk1'), l=el('div');
-      if(!p.chiXem) l.appendChild(el('small','','Mã NV '+p.maNV)); l.appendChild(el('div','nm',disp(p).main)); l.appendChild(repLine(p)); l.appendChild(el('div','sb',p.chucDanh+' · '+p.sieuThi));
-      var d=el('div','dot'); d.appendChild(el('small','',p.dot)); d.appendChild(el('b','',(p.ngay||'').slice(0,5)));
-      t1.appendChild(l); t1.appendChild(d); t.appendChild(t1);
-      var t2=el('div','tk2'), x=el('div'), bn=el('div');
-      x.appendChild(el('small','','Xe')); x.appendChild(el('b','',p.maXe==='Tự di chuyển'?'Tự đi':p.maXe)); x.appendChild(el('em','',(p.loaiXe&&p.maXe!=='Tự di chuyển'?p.loaiXe+' · ':'')+(p.vaiTro||'Thành viên')));
-      bn.appendChild(el('small','','Bàn tiệc')); bn.appendChild(el('b','',p.ban?'Bàn '+p.ban:'-')); bn.appendChild(el('em','',p.tenBan||''));
-      t2.appendChild(x); t2.appendChild(bn); t.appendChild(t2); out.appendChild(t);
+      document.body.classList.add('has-me'); window.scrollTo(0,0);
+      var again=el('button','sec','🔍 Tra người khác'); again.style.margin='0 0 10px'; again.addEventListener('click',resetMe); out.appendChild(again);
+      var h=el('div','hello');
+      h.appendChild(el('div','hi','Xin chào,')); h.appendChild(el('div','nm',disp(p).main)); h.appendChild(el('div','sb',p.chucDanh)); h.appendChild(repLine(p));
+      var ch=el('div','chips'); if(!p.chiXem) ch.appendChild(el('span','pill','MSNV: '+p.maNV)); ch.appendChild(el('span','pill',p.sieuThi)); ch.appendChild(el('span','pill g',p.dot+' · '+(p.ngay||'').slice(0,5))); h.appendChild(ch);
+      h.appendChild(el('div','place','📍 Lưng Đồi Camping, Thanh Thủy, Phú Thọ'));
+      var bx=el('div','boxes');
+      [['Xe',p.maXe==='Tự di chuyển'?'Tự đi':(p.maXe||'-')],['Bàn tiệc',p.ban?'Bàn '+p.ban:'-'],['Vai trò trên xe',p.vaiTro||'Thành viên']].forEach(function(x){var d=el('div'); d.appendChild(el('small','',x[0])); d.appendChild(el('b','',x[1])); bx.appendChild(d)});
+      h.appendChild(bx); out.appendChild(h);
       var cf=el('div','cf');
-      var API=function(act){ return call(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:act,ma:p.maNV})}); };
       var rep=function(){ var w=el('div'); var rl=repLine(p); if(rl&&rl.childNodes&&rl.childNodes.length){ var l1=el('div','note','Người thay thế hiện tại:'); w.appendChild(l1); w.appendChild(rl); } else w.appendChild(el('div','note','Chưa có người thay thế.')); return w; };
       var showKo=function(r){ clear(cf); cf.className='cf ko'; cf.appendChild(el('b','','Đã ghi nhận: bạn không tham gia.'));
         if(p.nhom==='Nhân viên') cf.appendChild(rep());
         cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
       var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+String(gcx).replace(/\s*\[(admin|siêu thị)\]/g,function(m,w){return ', bởi '+(w==='admin'?'admin':'hành chính')}))); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
       var showOk=function(t){ t=String(t||''); var adm=/\[admin\]/.test(t); t=t.replace(/\s*\[admin\]/,'')+(adm&&t?' (admin xác nhận)':''); clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
-      if(p.chiXem){ cf.className='cf'; cf.appendChild(el('div','note','Để xác nhận hoặc báo không tham gia, nhập mã nhân viên của bạn ở ô tìm kiếm.')); }
-      else if(p.xacNhan) showOk(p.thoiGianXN);
+      if(p.xacNhan) showOk(p.thoiGianXN);
       else if(p.thamGiaThay) showSub();
       else if(p.khongThamGia) showKo();
-      else {
-        cf.appendChild(el('div','q','Bạn vui lòng xác nhận tham gia'));
-        var row=el('div','two'), cb=el('button','','Xác nhận tham gia'), nb=el('button','no','Không tham gia');
-        row.appendChild(cb); row.appendChild(nb); cf.appendChild(row);
-        var bad=function(e){ cb.disabled=false; nb.disabled=false; cb.textContent='Xác nhận tham gia'; nb.textContent='Không tham gia'; var m=cf.querySelector('.msg'); if(m)m.remove(); cf.appendChild(el('div','msg err',e.message)); };
-        cb.addEventListener('click', function(){
-          cb.disabled=true; nb.disabled=true; cb.textContent='Đang ghi nhận...';
-          API('confirm').then(function(r){ if(r.thamGiaThay) showSub(r); else if(r.khongThamGia) showKo(); else showOk(r.thoiGianXN||''); }).catch(bad);
-        });
-        nb.addEventListener('click', function(){
-          cb.disabled=true; nb.disabled=true; nb.textContent='Đang ghi nhận...';
-          API('decline').then(function(r){ if(r.thamGiaThay) showSub(r); else if(r.xacNhan) showOk(r.thoiGianXN||''); else showKo(); }).catch(bad);
-        });
-      }
-      out.appendChild(cf);
+      if(cf.childNodes.length) out.appendChild(cf);
+      homeExtra(out,p);
     }
   }
   function setOv(on){ $('app').classList.toggle('ovmode', on); $('ovBody').classList.toggle('hide', !on); $('ovBtn').textContent=on?'Danh sách':'Tổng quan'; if(on) loadOverview(); }
