@@ -26,5 +26,10 @@ function word(){var i=document.getElementById('w'),t=i.value.trim();if(!t)return
 function ans(i){if(sent[ST.qi])return;sent[ST.qi]=1;post({a:'ans',id:ID,qi:ST.qi,c:i}).then(()=>{V=0;poll()})}
 function poll(){var p={a:'s',v:V};if(ID)p.id=ID;api(p).then(r=>{if(!r.same){ST=r;V=r.v;
   var f=document.activeElement&&document.activeElement.id==='w';if(!f||!ST.me||ST.phase!=='cloud')render()}}).catch(()=>{})}
-if(!GAME_API)$('<h1>Chưa cấu hình</h1>');else{if(ID)poll();else joinView();setInterval(function(){if(ID)poll()},5000+Math.random()*3000)}
+function start(){if(!GAME_API)$('<h1>Chưa cấu hình</h1>');else{if(ID)poll();else joinView();setInterval(function(){if(ID)poll()},5000+Math.random()*3000)}}
+function lockView(msg){$('<h1>Game đang khóa</h1><div class="card"><input id="pw" type="password" placeholder="Mật khẩu (BTC sẽ thông báo)" autocomplete="off" autocapitalize="none" onkeydown="if(event.key===\'Enter\')unlock()"><button onclick="unlock()">Mở game</button><div class="muted">'+(msg||'')+'</div></div>')}
+function unlock(){var v=document.getElementById('pw').value.replace(/\s+/g,'').toLowerCase();if(v!=='tuyenquang')return lockView('Sai mật khẩu, thử lại.');
+ try{localStorage.setItem('yep_mo','1')}catch(e){}start()}
+var MO='';try{MO=localStorage.getItem('yep_mo')}catch(e){}
+if(MO==='1')start();else lockView()
 </script></body></html>
