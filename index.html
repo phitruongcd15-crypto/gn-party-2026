@@ -337,8 +337,8 @@ body.has-me .hero,body.has-me #searchCard{display:none}
       document.body.classList.add('has-me'); window.scrollTo(0,0);
       var again=el('button','sec','🔍 Tra người khác'); again.style.margin='0 0 10px'; again.addEventListener('click',resetMe); out.appendChild(again);
       var h=el('div','hello');
-      h.appendChild(el('div','hi','Xin chào,')); h.appendChild(el('div','nm',disp(p).main)); h.appendChild(el('div','sb',p.chucDanh)); h.appendChild(repLine(p));
-      var ch=el('div','chips'); if(!p.chiXem) ch.appendChild(el('span','pill','MSNV: '+p.maNV)); ch.appendChild(el('span','pill',p.sieuThi)); ch.appendChild(el('span','pill g',p.dot+' · '+(p.ngay||'').slice(0,5))); h.appendChild(ch);
+      h.appendChild(el('div','hi','Xin chào,')); var dp=disp(p); h.appendChild(el('div','nm',dp.rep||dp.main)); h.appendChild(el('div','sb',dp.rep?'Bạn đi thay '+dp.main:p.chucDanh));
+      var ch=el('div','chips'); if(!p.chiXem&&!dp.rep) ch.appendChild(el('span','pill','MSNV: '+p.maNV)); ch.appendChild(el('span','pill',p.sieuThi)); ch.appendChild(el('span','pill g',p.dot+' · '+(p.ngay||'').slice(0,5))); h.appendChild(ch);
       h.appendChild(el('div','place','📍 Lưng Đồi Camping, Thanh Thủy, Phú Thọ'));
       var bx=el('div','boxes');
       [['Xe',p.maXe==='Tự di chuyển'?'Tự đi':(p.maXe||'-')],['Bàn tiệc',p.ban?'Bàn '+p.ban:'-'],['Vai trò trên xe',p.vaiTro||'Thành viên']].forEach(function(x){var d=el('div'); d.appendChild(el('small','',x[0])); d.appendChild(el('b','',x[1])); bx.appendChild(d)});
@@ -348,7 +348,7 @@ body.has-me .hero,body.has-me #searchCard{display:none}
       var showKo=function(r){ clear(cf); cf.className='cf ko'; cf.appendChild(el('b','','Đã ghi nhận: bạn không tham gia.'));
         if(p.nhom==='Nhân viên') cf.appendChild(rep());
         cf.appendChild(el('div','note',(p.nhom==='Nhân viên'&&!(disp(p).rep)?'Hành chính siêu thị sẽ cập nhật người thay thế. ':'')+'Muốn thay đổi, báo Hành chính siêu thị.')); };
-      var showSub=function(r){ clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Chỗ của bạn đã có người thay thế.')); cf.appendChild(rep()); var gcx=(r&&r.ghiChu)||p.ghiChu; if(gcx) cf.appendChild(el('div','note','Ghi chú: '+String(gcx).replace(/\s*\[(admin|siêu thị)\]/g,function(m,w){return ', bởi '+(w==='admin'?'admin':'hành chính')}))); cf.appendChild(el('div','note','Không cần xác nhận. Cần thay đổi, báo Hành chính siêu thị.')); };
+      var showSub=function(){ var x=disp(p); clear(cf); cf.className='cf done'; cf.appendChild(el('b','',x.rep?'✓ '+x.rep+' đi thay '+x.main+'.':'✓ Bạn tham gia với tư cách người thay.')); cf.appendChild(el('div','note','Cần thay đổi, báo Hành chính siêu thị.')); };
       var showOk=function(t){ t=String(t||''); var adm=/\[admin\]/.test(t); t=t.replace(/\s*\[admin\]/,'')+(adm&&t?' (admin xác nhận)':''); clear(cf); cf.className='cf done'; cf.appendChild(el('b','','✓ Đã ghi nhận: bạn xác nhận tham gia.')); if(t) cf.appendChild(el('div','note',t)); };
       if(p.xacNhan) showOk(p.thoiGianXN);
       else if(p.thamGiaThay) showSub();
