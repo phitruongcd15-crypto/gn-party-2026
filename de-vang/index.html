@@ -206,7 +206,9 @@ const W = 16; // path width
 /* ---------- renderer ---------- */
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+const PR_MAX = Math.min(devicePixelRatio || 1, innerWidth * (devicePixelRatio || 1) > 2200 ? 1.15 : 1.5);
+let prNow = PR_MAX, ftAvg = 16, slowT = 0, fastT = 0, shadowLow = false;
+renderer.setPixelRatio(prNow);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
@@ -373,7 +375,7 @@ const trees = [];
     const m = new THREE.InstancedMesh(geo, lam, list.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     const greens = ['#4fb84a', '#3fa548', '#69c94c', '#2f9a52', '#86d257', '#ff8fb1'];
     list.forEach((t, i) => { const sc = rr(.8, 1.6); s.set(sc, sc * rr(.9, 1.2), sc); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.3); p.set(t[0], t[1] - .2, t[2]); mm.compose(p, q, s); m.setMatrixAt(i, mm); m.setColorAt(i, c.set(greens[R() < .06 ? 5 : Math.floor(R() * 5)])); trees.push(t); });
-    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    m.castShadow = false; m.receiveShadow = true; scene.add(m);
   };
   mk(round, pts.filter((_, i) => i % 10 < 7)); mk(pine, pts.filter((_, i) => i % 10 >= 7));
   // rocks
@@ -874,6 +876,10 @@ function updateCamera(dt) {
   shotTarget(dt);
   if (shot.fresh) { camPos.copy(wantPos); camLook.copy(wantLook); shot.fresh = false; }
   else { const k = 1 - Math.exp(-dt * (shot.type === 'close' || shot.type === 'side' || shot.type === 'front' ? 5 : 2.6)); camPos.lerp(wantPos, k); camLook.lerp(wantLook, k); }
+  for (const st of STORES) { // keep the camera out of supermarket buildings and their signs
+    const dx = camPos.x - st.x, dz = camPos.z - st.z, d = Math.hypot(dx, dz), R = 15 * st.s, top = st.pos.y + 14 * st.s;
+    if (d < R && camPos.y < top) { if (d > .01) { camPos.x = st.x + dx / d * R; camPos.z = st.z + dz / d * R; } else camPos.y = top; }
+  }
   camPos.y = Math.max(camPos.y, H(camPos.x, camPos.z) + 1.2);
   camera.position.copy(camPos); camera.lookAt(camLook);
   sky.position.copy(camera.position);
@@ -1002,7 +1008,7 @@ function timedNews(rem) {
     sp: () => 'Lên đến Sa Pa rồi dê ơi, cố lên nào!'
   };
   if (ld !== undefined && rem > 10) STOPS.forEach((st, k) => { const pd = PD[ld]; if (pd > st.d - 14 && st.key !== 'dp') once('cp' + k, () => { cut('cp', 6, { d: st.d, sd: Math.random() < .5 ? -1 : 1 }); nextCutAt = clockT + 6; }); if (pd > st.d) once('cps' + k, () => { const t = LINES[st.key](); say(t); speak(t); tone(880, .2, 'triangle', .1); tone(1175, .3, 'triangle', .1, .12); setCap(st.key === 'sp' ? 'Lên đến Sa Pa rồi!' : 'Đang qua ' + st.cap); }); });
-  if (ld !== undefined && rem > 10) FARNEWS.forEach((f, k) => { if (PD[ld] > f.d) once('far' + k, () => { say(f.t); speak(f.t); const L = goatV(ld, new THREE.Vector3()); pathAt(PD[ld]); const from = new THREE.Vector3(L.x - S.tx * 10, L.y + 10, L.z - S.tz * 10); cut('spot', 6, { c: f.c, from }); nextCutAt = clockT + 6; }); });
+  if (ld !== undefined && rem > 10) FARNEWS.forEach((f, k) => { if (PD[ld] > f.d) once('far' + k, () => { say(f.t); speak(f.t); const L = goatV(ld, new THREE.Vector3()); pathAt(PD[ld]); const from = new THREE.Vector3(L.x - S.tx * 18, L.y + 30, L.z - S.tz * 18); cut('spot', 6, { c: f.c, from }); nextCutAt = clockT + 6; }); });
   if (raceT > .94 && rem > 6) once('laichau', () => { const t = 'Đích đến là đỉnh Fansipan! Xa xa kia là WinMart Lai Châu đang chờ.'; say(t); speak(t); });
   detours.forEach((dt, k) => { if (raceT > dt.at + 2 / Tr && rem > 10) once('det' + k, () => {
     const names = [...new Set(dt.goats.map(nm))]; if (dt.kind === 'rest' && names.length > 1 && names.slice(1).includes(names[0])) names.splice(names.indexOf(names[0], 1), 1);
@@ -1094,6 +1100,14 @@ let dockT = 0; addEventListener('pointermove', () => { if (phase === 'setup') re
 function snapshotState() { /* registered below */ }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ names: $('names').value, title: $('title').value, sub: $('sub').value, prize: $('prize').value, dur: $('dur').value, maxN: $('maxN').value, excl: $('excl').checked, voice: $('voice').checked }));
+function adaptQuality(raw) { // lower the render resolution on slow machines so the race stays smooth
+  if (raw > .25 || speedMul !== 1) return;
+  ftAvg = ftAvg * .94 + raw * 1000 * .06;
+  if (ftAvg > 26) { slowT += raw; fastT = 0; if (slowT > 1.2 && prNow > .6) { prNow = Math.max(.6, +(prNow - .15).toFixed(2)); renderer.setPixelRatio(prNow); resize(); slowT = 0; ftAvg = 20;
+      if (prNow <= .9 && !shadowLow) { shadowLow = true; sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } } }
+  else if (ftAvg < 13) { fastT += raw; slowT = 0; if (fastT > 6 && prNow < PR_MAX) { prNow = Math.min(PR_MAX, +(prNow + .1).toFixed(2)); renderer.setPixelRatio(prNow); resize(); fastT = 0; } }
+  else { slowT = 0; fastT = 0; }
+}
 function boot(d = {}) {
   $('names').value = typeof d.names === 'string' ? d.names : SAMPLE;
   for (const k of ['title', 'sub', 'prize', 'dur', 'maxN']) if (typeof d[k] === 'string') $(k).value = d[k];
@@ -1104,7 +1118,8 @@ function boot(d = {}) {
   $('loading').remove();
   let last = performance.now();
   renderer.setAnimationLoop(() => {
-    const now = performance.now(), dt = Math.min(.2, (now - last) / 1000) * speedMul; last = now;
+    const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(.2, raw) * speedMul; last = now;
+    adaptQuality(raw);
     step(dt);
     if (blades) blades.rotation.z += dt * .8;
     balloon.position.y = 110 + Math.sin(clockT * .3) * 4; balloon.position.x = 70 + Math.sin(clockT * .05) * 20;
@@ -1118,7 +1133,7 @@ function boot(d = {}) {
   });
 }
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
-window.__game = { get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; } };
+window.__game = { get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; } };
 }
 </script>
 </body>
