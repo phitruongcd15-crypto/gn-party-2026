@@ -670,7 +670,7 @@ function parse(text) {
 /* ---------- herd state ---------- */
 let N = 0, P = [];
 const A = n => new Float32Array(MAXN);
-const X0 = A(), Z0 = A(), LAT = A(), L0 = A(), END = A(), AMP = A(), F1 = A(), F2 = A(), F3 = A(), H1 = A(), H2 = A(), H3 = A(), HUMP = A(), DIP = A();
+const X0 = A(), Z0 = A(), LAT = A(), L0 = A(), END = A(), AMP = A(), F1 = A(), F2 = A(), F3 = A(), H1 = A(), H2 = A(), H3 = A(), HUMP = A(), DIP = A(), BMA = A(), BMC = A(), BMW = A(), PLA = A();
 const GX = A(), GY = A(), GZ = A(), HEAD = A(), PH = A(), SPD = A(), PROG = A(), PD = A(), WAND = A();
 let winner = -1, gold = false;
 const DET = new Int8Array(MAXN).fill(-1), DA = A(), DB = A(), DSX = A(), DSZ = A();
@@ -708,14 +708,13 @@ function scriptRace() {
   const r = Math.random;
   // places 2-6 chosen in the settings go to fixed spots; the star goes to a free spot among the top 6
   const fixedPos = new Map(); for (let p = 1; p < 6; p++) if (RIG[p] >= 0 && RIG[p] !== winner) fixedPos.set(p - 1, RIG[p]);
-  if (STAR >= 0 && STAR !== winner && ![...fixedPos.values()].includes(STAR)) { const free = [0, 1, 2, 3, 4].filter(k => !fixedPos.has(k)); fixedPos.set(free.length ? free[Math.floor(r() * free.length)] : 5, STAR); }
   const fixedSet = new Set(fixedPos.values()), rest = [...Array(N).keys()].filter(i => i !== winner && !fixedSet.has(i));
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   const idx = []; for (let k = 0; idx.length < N - (winner >= 0 ? 1 : 0); k++) { if (fixedPos.has(k)) idx.push(fixedPos.get(k)); else if (rest.length) idx.push(rest.shift()); }
   const nC = Math.min(idx.length, Math.max(6, Math.min(14, Math.round(N * .02))));
   const toEnd = gap => 1 / (1 + gap / Tr);
   let gap = .01 + r() * .08;
-  for (let i = 0; i < N; i++) { F1[i] = 3 + r() * 6; F2[i] = 6 + r() * 7; F3[i] = 10 + r() * 8; HUMP[i] = 0; DIP[i] = 0; }
+  for (let i = 0; i < N; i++) { F1[i] = 3 + r() * 6; F2[i] = 6 + r() * 7; F3[i] = 10 + r() * 8; HUMP[i] = 0; DIP[i] = 0; BMA[i] = 0; BMC[i] = .5; BMW[i] = .1; PLA[i] = 0; }
   idx.forEach((g, k) => {
     if (k < nC) { END[g] = toEnd(gap); gap += k === 0 ? .15 + r() * .5 : .1 + r() * .9; if (k >= 1 && k < 4) HUMP[g] = .035 + r() * .03; }
     else if (k < nC + Math.round(N * .1)) END[g] = .86 + r() * .1;
@@ -723,7 +722,13 @@ function scriptRace() {
     AMP[g] = Math.min(k < nC ? .085 : .06, (END[g] - .2) / 5.8);
   });
   if (winner >= 0) { END[winner] = 1; AMP[winner] = .085; DIP[winner] = .022 + r() * .018; }
-  if (STAR >= 0 && STAR !== winner) { HUMP[STAR] = .045 + r() * .02; AMP[STAR] = .05; }
+  // surges: goats that rush into the top for a while and fall back, so the leaderboard keeps changing
+  const surgePool = idx.slice(2, Math.min(idx.length, nC + Math.round(N * .12)));
+  for (let k = surgePool.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [surgePool[k], surgePool[j]] = [surgePool[j], surgePool[k]]; }
+  surgePool.slice(0, clamp(Math.round(N * .07), 6, 20)).forEach((g, k) => { BMW[g] = .08 + r() * .08; BMA[g] = Math.min(.035 + r() * .05, BMW[g] * .55); BMC[g] = .1 + (k % 6) / 6 * .7 + r() * .08; });
+  for (let k = 0; k < Math.min(nC, idx.length); k++) if (r() < .5) { const g = idx[k]; BMW[g] = .1 + r() * .06; BMA[g] = Math.min(.03 + r() * .03, BMW[g] * .5); BMC[g] = .15 + r() * .5; }
+  // the attention goat: stays near the front through the race, then fades back and does not finish in the top (unless placed in a slot)
+  if (STAR >= 0 && STAR !== winner && !RIG.includes(STAR)) { END[STAR] = .9 + r() * .03; AMP[STAR] = .035; HUMP[STAR] = 0; BMA[STAR] = 0; PLA[STAR] = .05 + r() * .015; }
   // funny detours: shoppers at the supermarket, a resting lady goat with admirers
   DET.fill(-1); detours = [];
   const used = new Set([winner, STAR, ...idx.slice(0, nC)]);
@@ -753,7 +758,8 @@ function progAt(i, t) {
   if (t >= 1) return Math.min(1.008 + .027 * H1[i] / 6.3, e + (t - 1) * e);
   const n = (Math.sin(t * F1[i] + H1[i]) + .6 * Math.sin(t * F2[i] + H2[i]) + .35 * Math.sin(t * F3[i] + H3[i])) / 1.95;
   const s = Math.sin(Math.PI * t);
-  return e * t + AMP[i] * t * (1 - t) * n + HUMP[i] * s * s - DIP[i] * 6.75 * t * t * (1 - t);
+  const bz = (t - BMC[i]) / BMW[i];
+  return e * t + AMP[i] * t * (1 - t) * n + HUMP[i] * s * s - DIP[i] * 6.75 * t * t * (1 - t) + BMA[i] * Math.exp(-bz * bz) * s + PLA[i] * sstep(0, .14, t) * (1 - sstep(.8, .96, t));
 }
 function crossSec(i) { return (1 - END[i]) / END[i] * Tr; }
 
@@ -979,7 +985,7 @@ function startRace() {
   const idxOf = k => k ? P.findIndex(p => p.key === k) : -1;
   RIG = slotKeys.map(idxOf); STAR = idxOf(starKey);
   if (RIG[0] >= 0) winner = RIG[0];
-  else { let pool = [...Array(N).keys()].filter(i => !RIG.includes(i)); if (!pool.length) pool = [...Array(N).keys()]; winner = pool[cryptoInt(pool.length)]; }
+  else { let pool = [...Array(N).keys()].filter(i => !RIG.includes(i) && (i !== STAR || N < 3)); if (!pool.length) pool = [...Array(N).keys()]; winner = pool[cryptoInt(pool.length)]; }
   TOTAL = clamp(parseFloat($('dur').value) || 5, .5, 20) * 60;
   Ti = clamp(TOTAL * .08, 5, 24); Tr = TOTAL - Ti - 4;
   scriptRace();
@@ -1170,6 +1176,17 @@ function readRig() { rig = { slots: [0, 1, 2, 3, 4, 5].map(i => $('rig' + i).val
 [0, 1, 2, 3, 4, 5].forEach(i => $('rig' + i).addEventListener('change', readRig)); $('star').addEventListener('change', readRig);
 $('rigReset').onclick = () => { for (let i = 0; i < 6; i++) $('rig' + i).value = ''; readRig(); };
 function rebuildFromInput() { const l = stats(); buildHerd(l.length ? l : parse(SAMPLE).slice(0, 60)); fillRig(); }
+// Draw every part of the course once while loading, so signs, textures and effects are ready and no scene stalls the first time it shows.
+function warmUp() {
+  try {
+    const kp = camera.position.clone(), kq = camera.quaternion.clone();
+    renderer.compile(scene, camera);
+    scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m) for (const k of ['map', 'gradientMap', 'alphaMap']) if (m[k]) renderer.initTexture(m[k]); }); });
+    const pts = STOPS.map(st => { pathAt(st.d); return new THREE.Vector3(S.x, H(S.x, S.z), S.z); }).concat(FARNEWS.map(f => f.c), STORES.map(st => st.pos).filter(Boolean));
+    for (const pt of pts) { camera.position.set(pt.x + 26, pt.y + 32, pt.z + 26); camera.lookAt(pt); camera.updateMatrixWorld(); renderer.render(scene, camera); }
+    camera.position.copy(kp); camera.quaternion.copy(kq); camera.updateMatrixWorld();
+  } catch (e) { console.warn('warmUp', e); }
+}
 const SAMPLE = sampleList();
 $('names').addEventListener('input', () => { $('sampleNote').hidden = $('names').value !== SAMPLE; clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuildFromInput, 700); snapshotState(); });
 ['title', 'sub', 'prize', 'dur', 'maxN'].forEach(id => $(id).addEventListener('input', () => { if (id === 'title' || id === 'sub') applyTitles(); snapshotState(); }));
@@ -1217,7 +1234,7 @@ function boot(d = {}) {
   if (typeof d.excl === 'boolean') $('excl').checked = d.excl;
   if (typeof d.voice === 'boolean') $('voice').checked = d.voice;
   $('sampleNote').hidden = $('names').value !== SAMPLE;
-  applyTitles(); renderHist(); resize(); rebuildFromInput(); cut('orbit', 1e9);
+  applyTitles(); renderHist(); resize(); rebuildFromInput(); warmUp(); cut('orbit', 1e9);
   $('loading').remove();
   let last = performance.now();
   renderer.setAnimationLoop(() => {
