@@ -206,7 +206,9 @@ const W = 16; // path width
 /* ---------- renderer ---------- */
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const PR_MAX = Math.min(devicePixelRatio || 1, innerWidth * (devicePixelRatio || 1) > 2200 ? 1.15 : 1.5);
+const GPU = (() => { try { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
+const WEAK_GPU = /Intel|UHD|HD Graphics|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(GPU) && !/Arc/i.test(GPU);
+const PR_MAX = Math.min(devicePixelRatio || 1, WEAK_GPU ? 1 : (innerWidth * (devicePixelRatio || 1) > 2200 ? 1.15 : 1.5));
 let prNow = PR_MAX, ftAvg = 16, slowT = 0, fastT = 0, shadowLow = false;
 renderer.setPixelRatio(prNow);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1151,7 +1153,8 @@ function boot(d = {}) {
   });
 }
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
-window.__game = { get perf() { return { ...perf, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, shot: shot && shot.type }; }, get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; } };
+window.__game = { get perf() { return { ...perf, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, shot: shot && shot.type }; }, get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; }, three: { scene, renderer, camera, sun }, setPR(v) { prNow = v; renderer.setPixelRatio(v); resize(); }, PR_MAX, GPU,
+  bench(n = 20) { const gl = renderer.getContext(), px = new Uint8Array(4); for (let i = 0; i < 3; i++) renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t0) / n).toFixed(2); } };
 }
 </script>
 </body>
