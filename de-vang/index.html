@@ -237,14 +237,44 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 const SUN_OFF = new THREE.Vector3(90, 150, 70);
 
+/* ---------- route from the supermarket map ---------- */
+const MAPPX = { HN: [861, 733], VT: [789, 670], PT: [721, 638], YB: [663, 571], TQ: [737, 546], HB: [760, 781], TN: [870, 600], BK: [868, 470], LS: [1070, 538], SL: [451, 662], LC: [352, 412], FAN: [420, 435] };
+const MAPF = (() => { const a = MAPPX.HN, b = MAPPX.FAN, fx = b[0] - a[0], fy = b[1] - a[1], L = Math.hypot(fx, fy); return { a, fx: fx / L, fy: fy / L, nx: -fy / L, ny: fx / L, L }; })();
+function mapToScene(p, crossMul = 1) { const dx = p[0] - MAPF.a[0], dy = p[1] - MAPF.a[1], u = (dx * MAPF.fx + dy * MAPF.fy) / MAPF.L, c = (dx * MAPF.nx + dy * MAPF.ny) * 400 / MAPF.L; const A = u > 0 ? 400 * Math.pow(u, .85) : 400 * u; return [c * crossMul, 3 - A]; }
+const WP = { VT: mapToScene(MAPPX.VT), PT: mapToScene(MAPPX.PT), YB: mapToScene(MAPPX.YB) };
+const CTRL = [[0, 3], [-5, -23], [-9, -41], [-3, -60], [2, -76], WP.VT, [7, -118], WP.PT, [4, -180], WP.YB, [-8, -250], [10, -290], [-10, -325], [8, -357], [0, -397], [0, -417]];
+const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+const NS = 1400, PX = new Float32Array(NS + 1), PZ = new Float32Array(NS + 1), TX = new Float32Array(NS + 1), TZ = new Float32Array(NS + 1);
+curve.getSpacedPoints(NS).forEach((v, i) => { PX[i] = v.x; PZ[i] = v.z; });
+for (let i = 0; i <= NS; i++) { const a = Math.max(0, i - 1), b = Math.min(NS, i + 1); const dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], l = Math.hypot(dx, dz); TX[i] = dx / l; TZ[i] = dz / l; }
+const PLEN = curve.getLength(), DS = PLEN / NS, FIN = PLEN - 20;
+const S = { x: 0, z: 0, tx: 0, tz: -1, nx: 1, nz: 0 };
+function pathAt(d) {
+  const f = clamp(d / DS, 0, NS - 1e-4), i = Math.floor(f), t = f - i;
+  S.x = lerp(PX[i], PX[i + 1], t); S.z = lerp(PZ[i], PZ[i + 1], t);
+  let tx = lerp(TX[i], TX[i + 1], t), tz = lerp(TZ[i], TZ[i + 1], t); const l = Math.hypot(tx, tz) || 1;
+  S.tx = tx / l; S.tz = tz / l; S.nx = -S.tz; S.nz = S.tx; return S;
+}
+function dNear(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i <= NS; i++) { const q = (PX[i] - x) ** 2 + (PZ[i] - z) ** 2; if (q < bd) { bd = q; bi = i; } } return bi * DS; }
+pathAt(FIN); const FPX = S.x, FPZ = S.z;
+const D = { HD: dNear(-5, -23), DP: dNear(-9, -41), VL: dNear(2, -76), VT: dNear(...WP.VT), PT: dNear(...WP.PT), YB: dNear(...WP.YB), LCB: dNear(10, -290), SAPA: dNear(8, -357) };
+D.CT = D.VT + 20;
+/* supermarkets: on the road, around Hà Nội, and far away at their map positions */
+const STORES = [];
+[['Hoài Đức', D.HD, -1], ['Đan Phượng', D.DP, 1], ['Việt Trì', D.VT, 1], ['Phú Thọ', D.PT, -1], ['Yên Bái', D.YB, 1]].forEach(([name, d, side]) => { pathAt(d); const o = side * (W / 2 + 11); STORES.push({ name, x: S.x + S.nx * o, z: S.z + S.nz * o, s: 1, face: Math.atan2(-S.nx * side, -S.nz * side), road: true, d, side }); });
+{ const INSET = { 'Nguyễn Chí Thanh': [1731, 399], 'Royal City': [1818, 456], 'Quang Trung Hà Đông': [1682, 479], 'Văn Quán': [1755, 546], 'Hà Đông': [1660, 570] }, c0 = [1720, 480];
+  for (const [name, p] of Object.entries(INSET)) { const dx = p[0] - c0[0], dy = p[1] - c0[1], al = dx * MAPF.fx + dy * MAPF.fy, cr = dx * MAPF.nx + dy * MAPF.ny, l = Math.hypot(al, cr) || 1, x = cr / l * 92, z = 48 - al / l * 92; STORES.push({ name, x, z, s: 1.15, face: Math.atan2(-x, 48 - z), hn: true }); } }
+[['Hòa Bình', 'HB'], ['Thái Nguyên', 'TN'], ['Bắc Kạn', 'BK'], ['Tuyên Quang', 'TQ'], ['Lạng Sơn', 'LS'], ['Sơn La', 'SL']].forEach(([name, k]) => { const [x, z] = mapToScene(MAPPX[k], 1.45); STORES.push({ name, x, z, s: 2.6, face: Math.atan2(-x, -(z + 150)), far: true, k }); });
+STORES.push({ name: 'Lai Châu', x: -46, z: -520, s: 3.2, face: Math.atan2(46, 120), far: true, k: 'LC' });
+const nearStore = (x, z, r) => STORES.some(st => Math.hypot(st.x - x, st.z - z) < r * st.s);
+
 /* ---------- terrain ---------- */
 function flatMask(x, z) { const dx = Math.max(0, Math.abs(x) - 85), dz = Math.max(0, z - 115, -10 - z); return sstep(0, 55, Math.hypot(dx, dz)); }
 function H(x, z) {
-  const y = 76 * Math.exp(-(x * x + (z + 440) ** 2) / 45000)
-    + 55 * Math.exp(-((x + 210) ** 2 + (z + 390) ** 2) / 12000)
-    + 46 * Math.exp(-((x - 220) ** 2 + (z + 330) ** 2) / 14000)
-    + 30 * Math.exp(-((x - 270) ** 2 + (z + 40) ** 2) / 9000)
-    + 26 * Math.exp(-((x + 260) ** 2 + (z + 70) ** 2) / 9000)
+  const g = (cx, cz, h, sg) => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * sg * sg));
+  const y = g(FPX, FPZ, 80, 120) + g(FPX, FPZ, 18, 26)
+    + g(FPX - 120, FPZ - 10, 58, 70) + g(FPX + 125, FPZ + 30, 50, 75) + g(FPX - 70, FPZ - 115, 55, 70) + g(FPX + 85, FPZ - 120, 48, 75)
+    + g(-270, -300, 55, 85) + g(250, -150, 48, 80) + g(-160, -60, 36, 70) + g(300, 70, 32, 70)
     + 3.2 * Math.sin(x * .031 + 1.3) * Math.cos(z * .027) + 2 * Math.sin((x + z) * .05);
   return y * flatMask(x, z);
 }
@@ -283,29 +313,17 @@ const C = h => new THREE.Color(h);
   scene.add(new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
 }
 
-/* ---------- path ---------- */
-const CTRL = [[0, 3], [0, -32], [15, -72], [-12, -118], [18, -166], [-16, -214], [12, -262], [-10, -305], [6, -345], [0, -384], [0, -412]];
-const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
-const NS = 1400, PX = new Float32Array(NS + 1), PZ = new Float32Array(NS + 1), TX = new Float32Array(NS + 1), TZ = new Float32Array(NS + 1);
-curve.getSpacedPoints(NS).forEach((v, i) => { PX[i] = v.x; PZ[i] = v.z; });
-for (let i = 0; i <= NS; i++) { const a = Math.max(0, i - 1), b = Math.min(NS, i + 1); const dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], l = Math.hypot(dx, dz); TX[i] = dx / l; TZ[i] = dz / l; }
-const PLEN = curve.getLength(), DS = PLEN / NS, FIN = PLEN - 20;
-const S = { x: 0, z: 0, tx: 0, tz: -1, nx: 1, nz: 0 };
-function pathAt(d) {
-  const f = clamp(d / DS, 0, NS - 1e-4), i = Math.floor(f), t = f - i;
-  S.x = lerp(PX[i], PX[i + 1], t); S.z = lerp(PZ[i], PZ[i + 1], t);
-  let tx = lerp(TX[i], TX[i + 1], t), tz = lerp(TZ[i], TZ[i + 1], t); const l = Math.hypot(tx, tz) || 1;
-  S.tx = tx / l; S.tz = tz / l; S.nx = -S.tz; S.nz = S.tx; return S;
-}
 /* ribbon */
 {
-  const cols = 6, pos = [], col = [], idx = [], dirt = C('#eaa05e'), dirt2 = C('#d98a4a'), deck = C('#c98a52'), deck2 = C('#a86b3a'), line = C('#fff4c4');
+  const cols = 6, pos = [], col = [], idx = [], dirt = C('#eaa05e'), dirt2 = C('#d98a4a'), deck = C('#c98a52'), deck2 = C('#a86b3a'), line = C('#fff4c4'), asph = C('#5d6278'), asY = C('#ffd23f'), asW = C('#ffffff'), mt = C('#d9895a'), mt2 = C('#b86a3e');
   for (let i = 0; i <= NS; i++) {
     const d = i * DS; pathAt(d);
     for (let j = 0; j <= cols; j++) {
       const o = (j / cols - .5) * W, x = S.x + S.nx * o, z = S.z + S.nz * o;
       pos.push(x, H(x, z) + .32, z);
       let c = (j === 0 || j === cols) ? dirt2 : dirt;
+      if (d > D.CT && d < D.LCB) { c = (j === 0 || j === cols) ? asY : asph; if (j === cols / 2 && Math.floor(d / 4) % 2) c = asW; }
+      else if (d >= D.LCB) c = (j === 0 || j === cols) ? mt2 : mt;
       if (d > FIN - 26) c = (Math.floor(d / 1.4) % 2) ? deck : deck2;
       if (Math.abs(d - FIN) < 1.1) c = line;
       col.push(c.r, c.g, c.b);
@@ -348,7 +366,7 @@ const trees = [];
     if (Math.abs(x) < 70 && z > -12 && z < 105) continue;
     if (nearPath(x, z, W / 2 + 5)) continue;
     const y = H(x, z); if (y > 62 && R() < .8) continue;
-    if (Math.hypot(x, z + 430) < 45) continue;
+    if (Math.hypot(x - FPX, z - FPZ) < 45 || nearStore(x, z, 16)) continue;
     pts.push([x, y, z]);
   }
   const mk = (geo, list) => {
@@ -379,6 +397,7 @@ const trees = [];
 
 /* ---------- farm buildings ---------- */
 function barn(x, z, ry, s = 1) {
+  if (nearStore(x, z, 16)) return;
   const g = new THREE.Group();
   const body = new THREE.Mesh(merge([paint(new THREE.BoxGeometry(10, 7, 14).translate(0, 3.5, 0), '#e0353f'), paint(new THREE.BoxGeometry(4.2, 4.6, .3).translate(0, 2.3, 7.05), '#fff4e8'), paint(new THREE.BoxGeometry(3.6, 4, .4).translate(0, 2.2, 7.1), '#b8202c'), paint(new THREE.BoxGeometry(2, 1.6, .3).translate(0, 8.2, 7.05), '#fff4e8')]), lam);
   const roof = new THREE.Mesh(paint(new THREE.CylinderGeometry(7.3, 7.3, 15, 3, 1).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, .55, 1).translate(0, 8.4, 0), '#8f1f2b'), lam);
@@ -386,11 +405,13 @@ function barn(x, z, ry, s = 1) {
   g.traverse(o => { o.castShadow = o.receiveShadow = true; }); scene.add(g); return g;
 }
 function silo(x, z) {
+  if (nearStore(x, z, 12)) return;
   const m = new THREE.Mesh(merge([paint(new THREE.CylinderGeometry(3, 3, 16, 12).translate(0, 8, 0), '#d8323e'), paint(new THREE.SphereGeometry(3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 16, 0), '#9a1d2a'), paint(new THREE.CylinderGeometry(3.05, 3.05, .5, 12).translate(0, 5, 0), '#fff4e8'), paint(new THREE.CylinderGeometry(3.05, 3.05, .5, 12).translate(0, 11, 0), '#fff4e8')]), lam);
   m.position.set(x, H(x, z), z); m.castShadow = true; scene.add(m);
 }
 let blades;
 function windmill(x, z) {
+  if (nearStore(x, z, 12)) return;
   const g = new THREE.Group();
   g.add(new THREE.Mesh(merge([paint(new THREE.CylinderGeometry(1.6, 3.2, 18, 8).translate(0, 9, 0), '#e8404a'), paint(new THREE.ConeGeometry(2.4, 3, 8).translate(0, 19.5, 0), '#9a1d2a')]), lam));
   blades = new THREE.Group(); blades.position.set(0, 17, 2.6);
@@ -425,23 +446,26 @@ function arch(d, label, sub, colA, colB) {
   pathAt(d); const g = new THREE.Group(), y = H(S.x, S.z);
   const postG = new THREE.CylinderGeometry(.7, .8, 10, 10);
   for (const s of [-1, 1]) { const p = new THREE.Mesh(postG, new THREE.MeshLambertMaterial({ color: colA })); p.position.set(s * (W / 2 + 2), 5, 0); g.add(p); }
-  const ban = new THREE.Mesh(new THREE.BoxGeometry(W + 6, 3, .6), [0, 0, 0, 0, 1, 1].map(i => i ? new THREE.MeshBasicMaterial({ map: textTex([{ t: label }], 1024, 160, colB, '#ffffff', '900 92px "Be Vietnam Pro", sans-serif'), toneMapped: false }) : new THREE.MeshLambertMaterial({ color: colB })));
+  const ban = new THREE.Mesh(new THREE.BoxGeometry(W + 6, 3, .6), [0, 0, 0, 0, 1, 1].map(i => i ? new THREE.MeshBasicMaterial({ map: textTex([{ t: label }], 1024, 160, colB, '#ffffff', `900 ${Math.min(92, Math.floor(1800 / label.length))}px "Be Vietnam Pro", sans-serif`), toneMapped: false }) : new THREE.MeshLambertMaterial({ color: colB })));
   ban.position.y = 10; g.add(ban);
   g.position.set(S.x, y, S.z); g.rotation.y = Math.atan2(S.tx, S.tz); g.traverse(o => o.castShadow = true); scene.add(g); return g;
 }
 arch(9, 'XUẤT PHÁT', '', 0xffffff, '#e8323f');
 const shopSpot = new THREE.Vector3();
-/* journey stops along the road */
+/* journey stops along the road (positions from the supermarket map) */
 const STOPS = [
-  { f: .08, label: 'HOÀI ĐỨC', col: '#ff3ea5' },
-  { f: .19, label: 'ĐAN PHƯỢNG', col: '#4f5bff' },
-  { f: .31, label: 'CẦU VĂN LANG', col: '#21a37a' },
-  { f: .43, label: 'VIỆT TRÌ', col: '#e8323f' },
-  { f: .57, label: 'LÀO CAI', col: '#9b5cff' },
-  { f: .86, label: 'SA PA', col: '#ff6a3d' }
+  { d: D.HD, label: 'HOÀI ĐỨC', cap: 'Hoài Đức', col: '#ff3ea5', key: 'hd' },
+  { d: D.DP, label: 'ĐAN PHƯỢNG', cap: 'Đan Phượng', col: '#4f5bff', key: 'dp' },
+  { d: D.VL - 5, label: 'CẦU VĂN LANG', cap: 'cầu Văn Lang', col: '#21a37a', key: 'vl' },
+  { d: D.VT, label: 'VIỆT TRÌ', cap: 'Việt Trì', col: '#e8323f', key: 'vt' },
+  { d: D.CT, label: 'CAO TỐC NỘI BÀI - LÀO CAI', cap: 'cao tốc Nội Bài - Lào Cai', col: '#2a37a0', key: 'ct' },
+  { d: D.PT, label: 'PHÚ THỌ', cap: 'Phú Thọ', col: '#ff6a3d', key: 'pt' },
+  { d: D.YB, label: 'YÊN BÁI', cap: 'Yên Bái', col: '#169c80', key: 'yb' },
+  { d: D.LCB, label: 'LÀO CAI', cap: 'Lào Cai', col: '#9b5cff', key: 'lc' },
+  { d: D.SAPA, label: 'SA PA', cap: 'Sa Pa', col: '#ff3ea5', key: 'sp' }
 ];
-STOPS.forEach(st => { st.d = st.f * FIN; arch(st.d, st.label, '', 0xffffff, st.col); });
-const SHOP_D = STOPS[3].d + 18, REST_D = FIN * .5, RIVER_D = STOPS[2].d + 12;
+STOPS.forEach(st => arch(st.d, st.label, '', 0xffffff, st.col));
+const SHOP_D = D.VT, REST_D = (D.YB + D.LCB) / 2, RIVER_D = D.VL;
 { // river + bridge (Cầu Văn Lang)
   pathAt(RIVER_D); const cx = S.x, cz = S.z, tx = S.tx, tz = S.tz, nx = S.nx, nz = S.nz, pos = [], idx = [];
   const segs = 60;
@@ -459,17 +483,27 @@ const restSpot = new THREE.Vector3();
   const hay = new THREE.Mesh(paint(new THREE.CylinderGeometry(1.6, 1.8, 1.4, 10), '#f2c64b'), lam); hay.position.set(x - S.tx * 2.5, restSpot.y + .7, z - S.tz * 2.5); hay.castShadow = true; scene.add(hay);
   const tree = new THREE.Mesh(merge([paint(new THREE.CylinderGeometry(.3, .4, 3, 6).translate(0, 1.5, 0), '#8a5a3a'), paint(new THREE.IcosahedronGeometry(2.6, 0).translate(0, 4.4, 0), '#58c24a')]), lam); tree.position.set(x + S.nx * -3, restSpot.y, z + S.nz * -3); tree.castShadow = true; scene.add(tree);
 }
-{ // village market stall near checkpoint 2
-  pathAt(SHOP_D); const side = W / 2 + 9, x = S.x + S.nx * side, z = S.z + S.nz * side, g = new THREE.Group();
-  const body = new THREE.Mesh(merge([paint(new THREE.BoxGeometry(14, 5, 8).translate(0, 2.5, 0), '#fff3e0'), paint(new THREE.BoxGeometry(14.4, .6, 8.4).translate(0, 5.3, 0), '#e8323f'), paint(new THREE.BoxGeometry(3, 3.4, .2).translate(-3, 1.7, 4.05), '#8a5a3a'), paint(new THREE.BoxGeometry(4, 2, .2).translate(3, 2.6, 4.05), '#9fd7ff')]), lam);
-  g.add(body);
-  for (let i = 0; i < 7; i++) { const a = new THREE.Mesh(new THREE.BoxGeometry(2, .25, 3), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffffff : 0xe8323f })); a.position.set(-6 + i * 2, 4.4, 5.2); a.rotation.x = .35; g.add(a); }
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.2), new THREE.MeshBasicMaterial({ map: textTex([{ t: 'WinMart Việt Trì' }], 1024, 220, '#e8323f', '#ffffff', '900 104px "Be Vietnam Pro", sans-serif'), toneMapped: false }));
-  sign.position.set(0, 6.9, 4.1); g.add(sign);
-  for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b4e, toneMapped: false })); l.position.set(-5 + i * 2, 5.0, 4.6); g.add(l); }
-  g.position.set(x, H(x, z), z); g.rotation.y = Math.atan2(-S.nx, -S.nz); g.traverse(o => { o.castShadow = o.receiveShadow = true; }); scene.add(g);
-  shopSpot.set(x - S.nx * 5.5, H(x - S.nx * 5.5, z - S.nz * 5.5), z - S.nz * 5.5);
-}
+/* supermarket buildings */
+function storeSignTex(name) { return textTex([{ t: 'WinMart', f: '900 96px "Be Vietnam Pro", sans-serif' }, { t: name, f: `800 ${Math.min(72, Math.floor(1500 / name.length))}px "Be Vietnam Pro", sans-serif` }], 1024, 320, '#e8323f', '#ffffff'); }
+STORES.forEach(st => {
+  const g = new THREE.Group(), tex = storeSignTex(st.name);
+  g.add(new THREE.Mesh(merge([paint(new THREE.BoxGeometry(16, 6, 10).translate(0, 3, 0), '#fff6ec'), paint(new THREE.BoxGeometry(16.4, 1.2, 10.4).translate(0, 6.6, 0), '#e8323f'), paint(new THREE.BoxGeometry(11, 3.4, .2).translate(1.5, 2.4, 5.05), '#8fd0ff'), paint(new THREE.BoxGeometry(2.6, 3.8, .25).translate(-5, 1.9, 5.1), '#4f5d80'), paint(new THREE.BoxGeometry(.4, 3, .4).translate(-4, 8.6, 3), '#9aa0b5'), paint(new THREE.BoxGeometry(.4, 3, .4).translate(4, 8.6, 3), '#9aa0b5')]), lam));
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(12, 3.75, .3), [0, 0, 0, 0, 1, 0].map(k => k ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }) : new THREE.MeshLambertMaterial({ color: 0xc41f2e })));
+  sign.position.set(0, 10.6, 3.2); g.add(sign);
+  for (let i = 0; i < 5; i++) { const a = new THREE.Mesh(new THREE.BoxGeometry(3.2, .2, 2.2), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffffff : 0xe8323f })); a.position.set(-6.4 + i * 3.2, 4.3, 6); a.rotation.x = .3; g.add(a); }
+  if (st.far) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, toneMapped: false, fog: false })); sp.scale.set(15, 4.7, 1); sp.position.y = 19; g.add(sp); }
+  let face = st.face;
+  if (!st.road) { pathAt(dNear(st.x, st.z)); face = Math.atan2(S.x - st.x, S.z - st.z); if (st.hn) face = Math.atan2(-st.x, 40 - st.z); }
+  g.position.set(st.x, H(st.x, st.z), st.z); g.rotation.y = face; g.scale.setScalar(st.s);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); scene.add(g);
+  st.pos = new THREE.Vector3(st.x, H(st.x, st.z), st.z);
+  if (st.name === 'Việt Trì') { const fx = Math.sin(face), fz = Math.cos(face); shopSpot.set(st.x + fx * 8, H(st.x + fx * 8, st.z + fz * 8), st.z + fz * 8); }
+});
+const FARNEWS = [
+  { names: ['Hòa Bình', 'Thái Nguyên'], t: 'Xa xa hai bên đường là WinMart Hòa Bình và WinMart Thái Nguyên đang cổ vũ!' },
+  { names: ['Tuyên Quang', 'Bắc Kạn'], t: 'Phía xa bên phải là WinMart Tuyên Quang và WinMart Bắc Kạn, cổ vũ nhiệt tình quá!' },
+  { names: ['Sơn La'], t: 'Bên trái xa xa là WinMart Sơn La đang vẫy tay chào đàn dê!' }
+].map(f => { const ss = STORES.filter(st => f.names.includes(st.name)); const c = new THREE.Vector3(); ss.forEach(st => c.add(st.pos)); c.divideScalar(ss.length || 1); c.y += 12; return { t: f.t, c, d: Math.min(...ss.map(st => dNear(st.x, st.z))) - 6 }; });
 let finishPos = new THREE.Vector3();
 {
   pathAt(FIN); const y = H(S.x, S.z) + .3, g = new THREE.Group();
@@ -478,13 +512,13 @@ let finishPos = new THREE.Vector3();
   const roof = new THREE.Mesh(new THREE.ConeGeometry(W * .85, 5, 4, 1).rotateY(Math.PI / 4).scale(1, 1, .45), gold); roof.position.y = 11.2; g.add(roof);
   const beam = new THREE.Mesh(new THREE.BoxGeometry(W + 5, 1.2, 8.4), red); beam.position.y = 9.1; g.add(beam);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8), gold); knob.position.y = 14; g.add(knob);
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 2.4), new THREE.MeshBasicMaterial({ map: textTex([{ t: 'CHẠM MÁI VÀNG' }], 1024, 150, '#c4122a', '#ffd23f', '900 90px "Be Vietnam Pro", sans-serif'), toneMapped: false, side: THREE.DoubleSide }));
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 2.4), new THREE.MeshBasicMaterial({ map: textTex([{ t: 'ĐỈNH FANSIPAN · CHẠM MÁI VÀNG' }], 1024, 150, '#c4122a', '#ffd23f', '900 62px "Be Vietnam Pro", sans-serif'), toneMapped: false, side: THREE.DoubleSide }));
   ban.position.set(0, 7.4, 4.3); ban.rotation.y = Math.PI; g.add(ban);
   const ban2 = ban.clone(); ban2.position.z = -4.3; ban2.rotation.y = 0; g.add(ban2);
   g.position.set(S.x, y, S.z); g.rotation.y = Math.atan2(S.tx, S.tz); g.traverse(o => { o.castShadow = true; }); scene.add(g);
   finishPos.set(S.x, y, S.z);
   // wooden deck surroundings: lanterns
-  for (let d = FIN - 21; d < FIN + 18; d += 6) for (const s of [-1, 1]) { pathAt(d); const x = S.x + S.nx * s * (W / 2 + 1.6), z = S.z + S.nz * s * (W / 2 + 1.6), hy = H(x, z); const l = new THREE.Mesh(new THREE.SphereGeometry(.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3b4e, toneMapped: false })); l.position.set(x, hy + 3, z); scene.add(l); const st = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 3, 5), red); st.position.set(x, hy + 1.5, z); scene.add(st); }
+  for (let d = FIN - 21; d < FIN + 18; d += 6) for (const s of [1]) { pathAt(d); const x = S.x + S.nx * s * (W / 2 + 1.6), z = S.z + S.nz * s * (W / 2 + 1.6), hy = H(x, z); const l = new THREE.Mesh(new THREE.SphereGeometry(.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3b4e, toneMapped: false })); l.position.set(x, hy + 3, z); scene.add(l); const st = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 3, 5), red); st.position.set(x, hy + 1.5, z); scene.add(st); }
   // blossom tree
   const tree = new THREE.Group(), bark = new THREE.MeshLambertMaterial({ color: 0x7a4a33, flatShading: true }), pinkM = new THREE.MeshLambertMaterial({ color: 0xffb3cf, flatShading: true, emissive: 0x3a1020 });
   const branch = (x0, y0, z0, x1, y1, z1, r) => { const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), l = a.distanceTo(b), m = new THREE.Mesh(new THREE.CylinderGeometry(r * .65, r, l, 7), bark); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); tree.add(m); };
@@ -584,7 +618,7 @@ function parse(text) {
     const name = f[0].replace(/\s+/g, ' '); if (!name || /^(họ tên|ho ten|name|tên)$/i.test(name)) continue;
     const tk = name.split(' '), nb = tk.length >= 3 ? 2 : 1;
     const team = f[2] || '', zone = f[3] || '';
-    out.push({ key: line.toLowerCase().replace(/\s+/g, ' '), name, code: f[1] || '', team, zone, small: tk.slice(0, tk.length - nb).join(' '), big: tk.slice(-nb).join(' '), color: SCARF[hashStr(team || zone || name) % SCARF.length] });
+    out.push({ key: line.toLowerCase().replace(/\s+/g, ' '), name, code: f[1] || '', team, zone, grp: zone || team, small: tk.slice(0, tk.length - nb).join(' '), big: tk.slice(-nb).join(' '), color: SCARF[hashStr(team || zone || name) % SCARF.length] });
   }
   return out;
 }
@@ -600,7 +634,7 @@ let detours = [];
 function buildHerd(list) {
   P = list.slice(0, MAXN); N = P.length;
   // sort by zone for pen grouping
-  const ord = P.map((p, i) => i).sort((a, b) => (P[a].zone || '').localeCompare(P[b].zone || '') || a - b);
+  const ord = P.map((p, i) => i).sort((a, b) => (P[a].grp || '').localeCompare(P[b].grp || '') || a - b);
   const sp = 1.45, cols = Math.max(Math.ceil(W / sp) + 4, Math.ceil(Math.sqrt(N * 1.25))), rows = Math.ceil(N / cols);
   penW = Math.max(W + 8, cols * sp + 3); penD = Math.max(12, rows * sp + 3);
   buildFence();
@@ -809,7 +843,7 @@ function cut(type, dur, data = {}) { shot = { type, t0: clockT, dur, ...data, fr
 function pathPt(d, side = 0, up = 0, out = new THREE.Vector3()) { pathAt(d); const x = S.x + S.nx * side, z = S.z + S.nz * side; return out.set(x, H(x, z) + up, z); }
 function goatV(g, out = new THREE.Vector3()) { return out.set(GX[g], GY[g], GZ[g]); }
 function penCenter() { return new THREE.Vector3(0, 0, 3 + penD / 2); }
-function zoneCentroid(z) { let x = 0, zz = 0, n = 0; for (let i = 0; i < N; i++) if ((P[i].zone || '') === z) { x += X0[i]; zz += Z0[i]; n++; } return n ? new THREE.Vector3(x / n, 0, zz / n) : penCenter(); }
+function zoneCentroid(z) { let x = 0, zz = 0, n = 0; for (let i = 0; i < N; i++) if ((P[i].grp || '') === z) { x += X0[i]; zz += Z0[i]; n++; } return n ? new THREE.Vector3(x / n, 0, zz / n) : penCenter(); }
 function shotTarget(dt) {
   const s = shot, u = clamp((clockT - s.t0) / s.dur, 0, 1), pc = penCenter();
   const lead = order[0] ?? 0, dl = Math.max(0, PD[lead] >= 0 ? PD[lead] : 0);
@@ -847,7 +881,8 @@ function updateCamera(dt) {
 }
 
 /* ---------- game flow ---------- */
-let phase = 'setup', clockT = 0, phaseT = 0, paused = false, raceT = 0, lastLeader = -1, lastLeadSay = 0, events = {}, zoneList = [], introPlan = [], varData = null;
+const storeLabel = n => /^vùng/i.test(n) ? n : 'WinMart ' + n;
+let zoneIsStore = false, phase = 'setup', clockT = 0, phaseT = 0, paused = false, raceT = 0, lastLeader = -1, lastLeadSay = 0, events = {}, zoneList = [], introPlan = [], varData = null;
 function setCap(t) { $('cap').textContent = t; }
 function startRace() {
   const list = parse($('names').value), excl = $('excl').checked, wins = getWins(), wk = new Set(wins.map(w => w.key));
@@ -863,7 +898,7 @@ function startRace() {
   TOTAL = clamp(parseFloat($('dur').value) || 5, .5, 20) * 60;
   Ti = clamp(TOTAL * .08, 5, 24); Tr = TOTAL - Ti - 4;
   scriptRace();
-  zoneList = [...new Set(P.map(p => p.zone).filter(Boolean))];
+  zoneList = [...new Set(P.map(p => p.grp).filter(Boolean))]; zoneIsStore = !P.some(p => p.zone);
   // intro plan
   introPlan = [['penAerial', .3], ['among', .22]];
   const zt = zoneList.slice(0, 6); zt.forEach(z => introPlan.push(['zone', .4 / Math.max(zt.length, 1), z]));
@@ -874,7 +909,7 @@ function startRace() {
   phase = 'intro'; phaseT = 0; raceT = 0; events = {}; lastLeader = -1; prevRank = new Map(); order = [...Array(N).keys()];
   $('board').style.display = 'none'; $('track').style.display = 'none'; $('ticker').innerHTML = '';
   introStep = -1; nextIntro();
-  setCap('Đàn dê đã vào chuồng'); say(`${N} chú dê đã vào chuồng. Cuộc đua sắp bắt đầu!`);
+  setCap('Đàn dê đã vào chuồng'); say(`${N} chú dê đã tập trung ở Hà Nội, cạnh WinMart Royal City, Nguyễn Chí Thanh, Văn Quán, Hà Đông và Quang Trung Hà Đông. Sắp xuất phát!`);
   gateL.rotation.y = gateR.rotation.y = 0;
   snapshotState();
 }
@@ -882,7 +917,7 @@ let introStep = -1, introAt = 0;
 function nextIntro() {
   introStep++; const p = introPlan[introStep]; if (!p) return;
   introAt = phaseT + p[1];
-  if (p[0] === 'zone') { cut('zone', p[1], { c: zoneCentroid(p[2]) }); zoneCard('Khu ngồi', p[2], ZCHEERS[introStep % ZCHEERS.length]); }
+  if (p[0] === 'zone') { cut('zone', p[1], { c: zoneCentroid(p[2]) }); zoneCard(zoneIsStore ? 'Siêu thị' : 'Khu ngồi', zoneIsStore ? storeLabel(p[2]) : p[2], ZCHEERS[introStep % ZCHEERS.length].replace('khu', zoneIsStore ? 'siêu thị' : 'khu')); }
   else { cut(p[0], p[1]); if (p[0] !== 'fenceLow') zoneOff(); }
   setTimeout(() => { const vg = visibleGoats(p[0] === 'penAerial' ? 80 : 45, 12); tagSet = vg.slice(0, 10).map(g => ({ g, rank: 0, far: 90 })); }, 60);
 }
@@ -927,7 +962,7 @@ function step(dt) {
     if (rem < 7 && shot.type !== 'finish') { cut('finish', 99, { sd: 1 }); nextCutAt = 1e9; }
     else if (clockT >= nextCutAt) pickShot();
     if (Math.random() < dt * .7) spawnBubble(order.slice(0, 60));
-    if (raceT >= 1) { phase = 'finish'; phaseT = 0; setCap('Dê đã chạm mái vàng!'); say('Chạm mái vàng! Có kết quả sát nút, chờ VAR kiểm tra nhé!'); tone(880, .5, 'square', .12); sortOrder(); renderBoard(); }
+    if (raceT >= 1) { phase = 'finish'; phaseT = 0; setCap('Chạm mái vàng đỉnh Fansipan!'); say('Chạm mái vàng trên đỉnh Fansipan! Kết quả sát nút, chờ VAR kiểm tra nhé!'); tone(880, .5, 'square', .12); sortOrder(); renderBoard(); }
   } else if (phase === 'finish') {
     raceT = 1 + phaseT / Tr; updateGoats(dt, clockT, false, raceT);
     if (phaseT > 2.2) startVar();
@@ -955,15 +990,20 @@ function timedNews(rem) {
   const nm = g => P[g] ? P[g].big : 'nhà mình';
   const tail = () => order[Math.max(0, N - 1 - Math.floor(Math.random() * Math.min(10, N)))];
   const mid = () => order[Math.floor(N * (.3 + Math.random() * .3))];
-  const LINES = [
-    () => 'Đàn dê đang đi qua Hoài Đức, bon bon trên đường làng...',
-    () => { const g = tail(); closeOn(g); return `Vào đến Đan Phượng rồi! Dê ${nm(g)} còn đang nghỉ ngơi ăn bánh mì kìa...`; },
-    () => 'Lúc này đàn dê đã qua cầu Văn Lang!',
-    () => `Đã vào đến WinMart Việt Trì! Dê ${nm(ld)} vẫn đang dẫn đầu.`,
-    () => 'Lúc này đàn dê đã lên đến địa phận tỉnh Lào Cai...',
-    () => 'Lên đến Sa Pa rồi dê ơi, cố lên nào!'
-  ];
-  if (ld !== undefined && rem > 10) STOPS.forEach((st, k) => { const pd = PD[ld]; if (pd > st.d - 14 && k !== 1) once('cp' + k, () => { cut('cp', 6, { d: st.d, sd: Math.random() < .5 ? -1 : 1 }); nextCutAt = clockT + 6; }); if (pd > st.d) once('cps' + k, () => { const t = LINES[k](); say(t); speak(t); tone(880, .2, 'triangle', .1); tone(1175, .3, 'triangle', .1, .12); if (k === 5) setCap('Lên đến Sa Pa rồi!'); else if (k > 0) setCap('Đang qua ' + st.label.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())); }); });
+  const LINES = {
+    hd: () => 'Xuất phát từ Hà Nội, đàn dê theo quốc lộ 32 đi qua Hoài Đức...',
+    dp: () => { const g = tail(); closeOn(g); return `Vào đến Đan Phượng rồi! Dê ${nm(g)} còn đang nghỉ ngơi ăn bánh mì kìa...`; },
+    vl: () => 'Lúc này đàn dê đã qua cầu Văn Lang!',
+    vt: () => `Đã vào đến WinMart Việt Trì! Dê ${nm(ld)} vẫn đang dẫn đầu.`,
+    ct: () => 'Đàn dê ra cao tốc Nội Bài - Lào Cai rồi, tăng tốc nào!',
+    pt: () => 'Đi ngang WinMart Phú Thọ, anh chị em Phú Thọ hò reo quá trời!',
+    yb: () => 'Qua WinMart Yên Bái rồi, đường lên núi bắt đầu dốc dần...',
+    lc: () => 'Lúc này đàn dê đã lên đến địa phận tỉnh Lào Cai...',
+    sp: () => 'Lên đến Sa Pa rồi dê ơi, cố lên nào!'
+  };
+  if (ld !== undefined && rem > 10) STOPS.forEach((st, k) => { const pd = PD[ld]; if (pd > st.d - 14 && st.key !== 'dp') once('cp' + k, () => { cut('cp', 6, { d: st.d, sd: Math.random() < .5 ? -1 : 1 }); nextCutAt = clockT + 6; }); if (pd > st.d) once('cps' + k, () => { const t = LINES[st.key](); say(t); speak(t); tone(880, .2, 'triangle', .1); tone(1175, .3, 'triangle', .1, .12); setCap(st.key === 'sp' ? 'Lên đến Sa Pa rồi!' : 'Đang qua ' + st.cap); }); });
+  if (ld !== undefined && rem > 10) FARNEWS.forEach((f, k) => { if (PD[ld] > f.d) once('far' + k, () => { say(f.t); speak(f.t); const L = goatV(ld, new THREE.Vector3()); pathAt(PD[ld]); const from = new THREE.Vector3(L.x - S.tx * 10, L.y + 10, L.z - S.tz * 10); cut('spot', 6, { c: f.c, from }); nextCutAt = clockT + 6; }); });
+  if (raceT > .94 && rem > 6) once('laichau', () => { const t = 'Đích đến là đỉnh Fansipan! Xa xa kia là WinMart Lai Châu đang chờ.'; say(t); speak(t); });
   detours.forEach((dt, k) => { if (raceT > dt.at + 2 / Tr && rem > 10) once('det' + k, () => {
     const names = [...new Set(dt.goats.map(nm))]; if (dt.kind === 'rest' && names.length > 1 && names.slice(1).includes(names[0])) names.splice(names.indexOf(names[0], 1), 1);
     let t;
@@ -977,7 +1017,7 @@ function timedNews(rem) {
   if (rem < 60 && Tr > 90) once('c', () => say('Còn 1 phút nữa thôi!'));
   if (raceT > .82) once('d', () => setCap('Chặng nước rút!'));
   if (rem < 30) once('e', () => say('30 giây cuối, ai sẽ chạm mái vàng?'));
-  if (zoneList.length && Math.floor(raceT * 10) !== events.zl && raceT > .1) { events.zl = Math.floor(raceT * 10); const cnt = {}; order.slice(0, 20).forEach(g => { const z = P[g].zone; if (z) cnt[z] = (cnt[z] || 0) + 1; }); const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (best) zoneCard('Khu đang dẫn đầu', best[0], `${best[1]} chú dê trong top 20`); }
+  if (zoneList.length && Math.floor(raceT * 10) !== events.zl && raceT > .1) { events.zl = Math.floor(raceT * 10); const cnt = {}; order.slice(0, 20).forEach(g => { const z = P[g].grp; if (z) cnt[z] = (cnt[z] || 0) + 1; }); const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (best) zoneCard(zoneIsStore ? 'Siêu thị đang dẫn đầu' : 'Khu đang dẫn đầu', zoneIsStore ? storeLabel(best[0]) : best[0], `${best[1]} chú dê trong top 20`); }
 }
 function startVar() {
   phase = 'var'; phaseT = 0; cut('var', 99); zoneOff(); music(false); speak('VAR đang kiểm tra');
