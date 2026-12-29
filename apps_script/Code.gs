@@ -259,13 +259,30 @@ function pOf_(r, hideMa) {
   };
 }
 
+// Người cùng bàn (cùng đợt, cùng số bàn) và bàn trưởng: ưu tiên Lãnh đạo, Giám đốc, Giám sát/Trưởng ngành; người đi thay xếp sau vì chức danh trên dòng là của người cũ.
+function rank_(r) {
+  var goc = str_(r['Tên ban đầu']), n = str_(r['Nhóm']), g = str_(r['Nhóm chức danh']);
+  var k = n === 'Lãnh đạo' ? 0 : n === 'Giám đốc' ? 1 : /giám sát|trưởng/i.test(str_(r['Chức danh'])) ? 2 : g === 'Thu ngân & DVKH' ? 3 : /^Khác/.test(g) ? 4 : 5;
+  if (n === 'Khách mời') k = 8;
+  if (/nghỉ/i.test(str_(r['Họ tên']) + str_(r['Chức danh']))) k = 30;
+  return goc && goc !== str_(r['Họ tên']) ? k + 10 : k;
+}
+function mates_(rows, me) {
+  var ban = str_(me['Bàn']), dot = str_(me['Đợt đi']);
+  if (!ban) return [];
+  var a = rows.filter(function (r) { return str_(r['Đợt đi']) === dot && str_(r['Bàn']) === ban && str_(r['Trạng thái tham gia']) !== ST_NO; });
+  var best = null;
+  a.forEach(function (r) { if (!best || rank_(r) < rank_(best)) best = r; });
+  return a.map(function (r) { return { ten: str_(r['Người thay thế']) || str_(r['Họ tên']), sieuThi: str_(r['Siêu thị']), truong: r === best, toi: r === me }; });
+}
+
 function lookup_(ma) {
   ma = str_(ma).replace(/\s+/g, '');
   if (!/^\d{3,10}$/.test(ma)) return { ok: false, error: 'Mã nhân viên chỉ gồm chữ số (3-10 số).' };
   var t = readTable_(ss_().getSheetByName(SHEET_DATA));
   for (var i = 0; i < t.rows.length; i++) {
     var r = t.rows[i];
-    if (str_(r['Mã NV']) === ma) return { ok: true, p: pOf_(r, false) };
+    if (str_(r['Mã NV']) === ma) { var o = pOf_(r, false); o.cungBan = mates_(t.rows, r); return { ok: true, p: o }; }
   }
   return { ok: false, error: 'Không tìm thấy mã nhân viên này. Kiểm tra lại hoặc hỏi quản lý siêu thị.' };
 }
@@ -300,7 +317,7 @@ function lookupRef_(ref) {
   ref = str_(ref);
   if (!/^\d{1,6}$/.test(ref)) return { ok: false, error: 'Mã tham chiếu không hợp lệ.' };
   var t = readTable_(ss_().getSheetByName(SHEET_DATA));
-  for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['STT']) === ref) return { ok: true, p: pOf_(t.rows[i], true) };
+  for (var i = 0; i < t.rows.length; i++) if (str_(t.rows[i]['STT']) === ref) { var o = pOf_(t.rows[i], true); o.cungBan = mates_(t.rows, t.rows[i]); return { ok: true, p: o }; }
   return { ok: false, error: 'Không tìm thấy.' };
 }
 
