@@ -289,8 +289,8 @@ body.has-me .hero,body.has-me #searchCard{display:none}
     var t=el('div','sec-t','Lịch trình ngày '+(p.ngay||'').slice(0,5)); t.id='lich'; t.style.scrollMarginTop='110px'; out.appendChild(t);
     var tl=el('div','tl'); LICH.forEach(function(x){var r=el('div'); r.appendChild(el('b','',x[0])); r.appendChild(el('span','',x[1])); tl.appendChild(r)}); out.appendChild(tl);
     out.appendChild(el('div','sec-t','Thực đơn'));
-    var dt=el('details','tl'); dt.id='menu'; dt.style.scrollMarginTop='110px'; dt.appendChild(el('summary','','Xem 13 món tiệc trưa'));
-    var ul=el('ul'); MON.forEach(function(m){ul.appendChild(el('li','',m))}); dt.appendChild(ul); out.appendChild(dt);
+    var dt=el('details','tl'); dt.id='menu'; dt.style.scrollMarginTop='110px'; dt.open=true; dt.appendChild(el('summary','','Thực đơn tiệc trưa'));
+    var im=el('img'); im.src='thucdon.jpg'; im.alt='Thực đơn: '+MON.join(', '); im.loading='lazy'; im.style.cssText='display:block;width:100%;max-width:560px;margin:0 auto 12px;border-radius:12px'; dt.appendChild(im); out.appendChild(dt);
   }
   var meList=[], meShown=5;
   function lookupMe(){
