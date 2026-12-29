@@ -108,6 +108,11 @@ body.noui .hud,body.noui #dock{opacity:0}
 .hint{font-size:13px;color:#6a6e93;margin:6px 0 0;line-height:1.45}
 #stats{font-weight:800;color:#e8288c;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel select{width:100%;border:1.5px solid #d9dbf0;border-radius:12px;padding:9px 10px;font-size:15px;color:var(--ink);background:#f8f8ff}
+.rig{margin-top:14px;border:1.5px solid #d9dbf0;border-radius:14px;padding:10px 12px;background:#fbfbff}
+.rig summary{cursor:pointer;font-weight:800;color:#2d3160;font-size:15px}
+.rig label{margin:10px 0 4px;font-size:13px}
+.rigGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:14px;margin-top:14px;color:#2d3160}
 .check input{width:20px;height:20px;margin-top:1px}
 #hist{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
@@ -174,12 +179,17 @@ body.noui .hud,body.noui #dock{opacity:0}
    </div>
    <label class="check"><input type="checkbox" id="voice" checked> Giọng MC đọc đếm ngược và người thắng (khi máy có giọng tiếng Việt)</label>
    <label class="check"><input type="checkbox" id="excl" checked> Không cho người đã thắng ở lượt trước đua tiếp</label>
+   <details class="rig" id="rigBox"><summary id="rigSum">Cấu hình kết quả: người dẫn đầu, hạng 2–6, người gây chú ý</summary>
+    <div class="rigGrid" id="rigSlots"></div>
+    <label for="star">Người gây chú ý (luôn nằm trong bảng top)</label><select id="star"></select>
+    <div class="row"><button type="button" class="chip" id="rigReset">Đặt lại tất cả ngẫu nhiên</button></div>
+   </details>
    <div id="histWrap" hidden><label style="margin-top:12px">Đã thắng</label><div id="hist"></div><div class="row"><button type="button" class="chip" id="histClear">Xoá lịch sử người thắng</button></div></div>
    <div id="err"></div>
    <button class="btn pri" id="startBtn" type="submit">Bắt đầu đua</button>
    <div class="row"><button type="button" class="chip" id="fsBtn">Toàn màn hình</button><button type="button" class="chip" id="soundBtn">Âm thanh: bật</button></div>
    <p class="keys">Phím tắt: <kbd>Space</kbd> tạm dừng · <kbd>F</kbd> toàn màn hình · <kbd>H</kbd> ẩn giao diện · <kbd>M</kbd> tắt tiếng</p>
-   <p class="hint">Người thắng được chọn bằng bộ sinh số ngẫu nhiên an toàn của trình duyệt ngay lúc bấm bắt đầu, mỗi người có cơ hội như nhau.</p>
+   <p class="hint" id="fairNote">Người thắng được chọn bằng bộ sinh số ngẫu nhiên an toàn của trình duyệt ngay lúc bấm bắt đầu, mỗi người có cơ hội như nhau.</p>
   </div>
  </form>
 </div>
@@ -692,12 +702,17 @@ function buildHerd(list) {
 }
 
 /* ---------- race script ---------- */
-let Tr = 270, Ti = 24, TOTAL = 300;
+let Tr = 270, Ti = 24, TOTAL = 300, RIG = [-1, -1, -1, -1, -1, -1], STAR = -1;
 const ZCHEERS = ['Đàn dê khoẻ re, chờ coi nha!', 'Vỗ tay to lên cho đàn dê khu mình!', 'Sừng đã mài, móng đã sẵn sàng!', 'Dê khu này leo núi giỏi lắm nha!', 'Hò reo lên nào cả khu ơi!'];
 function scriptRace() {
-  const r = Math.random, idx = [...Array(N).keys()].filter(i => i !== winner);
-  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-  const nC = Math.min(idx.length, Math.max(4, Math.min(14, Math.round(N * .02))));
+  const r = Math.random;
+  // places 2-6 chosen in the settings go to fixed spots; the star goes to a free spot among the top 6
+  const fixedPos = new Map(); for (let p = 1; p < 6; p++) if (RIG[p] >= 0 && RIG[p] !== winner) fixedPos.set(p - 1, RIG[p]);
+  if (STAR >= 0 && STAR !== winner && ![...fixedPos.values()].includes(STAR)) { const free = [0, 1, 2, 3, 4].filter(k => !fixedPos.has(k)); fixedPos.set(free.length ? free[Math.floor(r() * free.length)] : 5, STAR); }
+  const fixedSet = new Set(fixedPos.values()), rest = [...Array(N).keys()].filter(i => i !== winner && !fixedSet.has(i));
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const idx = []; for (let k = 0; idx.length < N - (winner >= 0 ? 1 : 0); k++) { if (fixedPos.has(k)) idx.push(fixedPos.get(k)); else if (rest.length) idx.push(rest.shift()); }
+  const nC = Math.min(idx.length, Math.max(6, Math.min(14, Math.round(N * .02))));
   const toEnd = gap => 1 / (1 + gap / Tr);
   let gap = .01 + r() * .08;
   for (let i = 0; i < N; i++) { F1[i] = 3 + r() * 6; F2[i] = 6 + r() * 7; F3[i] = 10 + r() * 8; HUMP[i] = 0; DIP[i] = 0; }
@@ -708,9 +723,10 @@ function scriptRace() {
     AMP[g] = Math.min(k < nC ? .085 : .06, (END[g] - .2) / 5.8);
   });
   if (winner >= 0) { END[winner] = 1; AMP[winner] = .085; DIP[winner] = .022 + r() * .018; }
+  if (STAR >= 0 && STAR !== winner) { HUMP[STAR] = .045 + r() * .02; AMP[STAR] = .05; }
   // funny detours: shoppers at the supermarket, a resting lady goat with admirers
   DET.fill(-1); detours = [];
-  const used = new Set([winner, ...idx.slice(0, nC)]);
+  const used = new Set([winner, STAR, ...idx.slice(0, nC)]);
   const pickBy = (lo, hi, n, test) => { const c = idx.filter(g => !used.has(g) && END[g] >= lo && END[g] <= hi && (!test || test(P[g]))); const out = c.slice(0, n); if (out.length < n) out.push(...idx.filter(g => !used.has(g) && !out.includes(g) && END[g] >= lo && END[g] <= hi).slice(0, n - out.length)); out.forEach(g => used.add(g)); return out; };
   const arrive = (g, dist) => { let lo = 0, hi = 1, tgt = dist / FIN; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (progAt(g, m) * (L0[g] + FIN) - L0[g] < dist) lo = m; else hi = m; } return lo; };
   const addDet = (goats, dist, spot, secs, sit, kind) => {
@@ -844,7 +860,8 @@ let order = [], prevRank = new Map();
 function sortOrder() { order = [...Array(N).keys()].sort((a, b) => PROG[b] - PROG[a]); }
 function renderBoard() {
   const top = order.slice(0, 8);
-  $('rows').innerHTML = top.map((g, k) => { const p = P[g], pr = prevRank.get(g); const mv = pr === undefined ? '' : pr > k ? '<span class="up">▲</span> ' : pr < k ? '<span class="dn">▼</span> ' : ''; const left = Math.max(0, (1 - PROG[g]) * FIN); return `<li><span class="r">${k + 1}</span><span><b>${esc(p.big)}</b><small>${esc([p.small, p.team].filter(Boolean).join(' · '))}</small></span><span class="m">${mv}${left < .5 ? 'Đích' : Math.round(left) + ' m'}</span><i style="width:${clamp(PROG[g], 0, 1) * 100}%"></i></li>`; }).join('');
+  if (STAR >= 0 && STAR < N && !top.includes(STAR)) top[7] = STAR; // the star always shows on the board, with their real rank
+  $('rows').innerHTML = top.map((g, k0) => { const k = order.indexOf(g), p = P[g], pr = prevRank.get(g); const mv = pr === undefined ? '' : pr > k ? '<span class="up">▲</span> ' : pr < k ? '<span class="dn">▼</span> ' : ''; const left = Math.max(0, (1 - PROG[g]) * FIN); return `<li><span class="r">${k + 1}</span><span><b>${esc(p.big)}</b><small>${esc([p.small, p.team].filter(Boolean).join(' · '))}</small></span><span class="m">${mv}${left < .5 ? 'Đích' : Math.round(left) + ' m'}</span><i style="width:${clamp(PROG[g], 0, 1) * 100}%"></i></li>`; }).join('');
   prevRank = new Map(order.slice(0, 20).map((g, k) => [g, k]));
   $('bN').textContent = N + ' chú dê';
   // track dots
@@ -948,15 +965,21 @@ let zoneIsStore = false, phase = 'setup', clockT = 0, phaseT = 0, paused = false
 function setCap(t) { $('cap').textContent = t; }
 function startRace() {
   const list = parse($('names').value), excl = $('excl').checked, wins = getWins(), wk = new Set(wins.map(w => w.key));
+  const slotKeys = [0, 1, 2, 3, 4, 5].map(i => $('rig' + i).value), chosen = slotKeys.filter(Boolean), starKey = $('star').value;
+  if (new Set(chosen).size !== chosen.length) { $('err').textContent = 'Một người đang được chọn cho hai vị trí. Hãy đổi lại trong phần cấu hình kết quả.'; $('rigBox').open = true; return; }
+  if (excl) { const bad = list.find(p => chosen.includes(p.key) && wk.has(p.key)); if (bad) { $('err').textContent = `${bad.name} đã thắng ở lượt trước. Hãy chọn người khác cho vị trí này, hoặc bỏ chọn ô "Không cho người đã thắng".`; $('rigBox').open = true; return; } }
   let L = excl ? list.filter(p => !wk.has(p.key)) : list;
   const cap = clamp(parseInt($('maxN').value) || MAXN, 2, MAXN);
-  if (L.length > cap) L = L.slice(0, cap);
+  if (L.length > cap) { const must = L.filter(p => chosen.includes(p.key) || p.key === starKey).slice(0, cap), keep = new Set(must.concat(L.filter(p => !must.includes(p)).slice(0, cap - must.length))); L = L.filter(p => keep.has(p)); }
   if (L.length < 2) { $('err').textContent = list.length >= 2 ? 'Mọi người trong danh sách đều đã thắng. Hãy bỏ chọn ô "Không cho người đã thắng" hoặc xoá lịch sử.' : 'Cần ít nhất 2 người chơi.'; return; }
   $('err').textContent = '';
   ac();
   applyTitles();
   buildHerd(L);
-  winner = cryptoInt(N);
+  const idxOf = k => k ? P.findIndex(p => p.key === k) : -1;
+  RIG = slotKeys.map(idxOf); STAR = idxOf(starKey);
+  if (RIG[0] >= 0) winner = RIG[0];
+  else { let pool = [...Array(N).keys()].filter(i => !RIG.includes(i)); if (!pool.length) pool = [...Array(N).keys()]; winner = pool[cryptoInt(pool.length)]; }
   TOTAL = clamp(parseFloat($('dur').value) || 5, .5, 20) * 60;
   Ti = clamp(TOTAL * .08, 5, 24); Tr = TOTAL - Ti - 4;
   scriptRace();
@@ -1018,7 +1041,7 @@ function step(dt) {
   } else if (phase === 'race') {
     raceT = Math.min(1, phaseT / Tr);
     updateGoats(dt, clockT, false, raceT);
-    if (Math.floor(clockT * 4) !== Math.floor((clockT - dt) * 4)) { sortOrder(); renderBoard(); tagSet = clockT < spotUntil ? spotTags.map(g => ({ g, rank: 0, far: 60 })) : order.slice(0, 6).map((g, k) => ({ g, rank: k + 1, far: 90 })); if (shot && shot.type === 'close' && !tagSet.some(t => t.g === shot.g)) tagSet.unshift({ g: shot.g, rank: order.indexOf(shot.g) + 1 }); leaderNews(); }
+    if (Math.floor(clockT * 4) !== Math.floor((clockT - dt) * 4)) { sortOrder(); renderBoard(); tagSet = clockT < spotUntil ? spotTags.map(g => ({ g, rank: 0, far: 60 })) : order.slice(0, 6).map((g, k) => ({ g, rank: k + 1, far: 90 })); if (STAR >= 0 && clockT >= spotUntil && !tagSet.some(t => t.g === STAR)) tagSet.push({ g: STAR, rank: order.indexOf(STAR) + 1, far: 90 }); if (shot && shot.type === 'close' && !tagSet.some(t => t.g === shot.g)) tagSet.unshift({ g: shot.g, rank: order.indexOf(shot.g) + 1 }); leaderNews(); }
     const rem = Tr - phaseT; $('clock').textContent = fmt(rem);
     timedNews(rem);
     if (rem < 7 && shot.type !== 'finish') { cut('finish', 99, { sd: 1 }); nextCutAt = 1e9; }
@@ -1123,7 +1146,30 @@ function renderHist() { const w = getWins(); $('histWrap').hidden = !w.length; $
 function applyTitles() { $('tTitle').textContent = $('title').value.trim() || 'Dê vàng leo núi phú quý'; $('tSub').textContent = $('sub').value.trim(); document.title = $('tTitle').textContent; }
 let rebuildTimer = 0;
 function stats() { const l = parse($('names').value); const teams = new Set(l.map(p => p.team).filter(Boolean)), zones = new Set(l.map(p => p.zone).filter(Boolean)); $('stats').textContent = `${l.length} người${teams.size ? ' · ' + teams.size + ' đội' : ''}${zones.size ? ' · ' + zones.size + ' khu' : ''}${l.length > MAXN ? ` · chỉ ${MAXN} người đầu được đua` : ''}`; return l; }
-function rebuildFromInput() { const l = stats(); buildHerd(l.length ? l : parse(SAMPLE).slice(0, 60)); }
+/* ---------- preset results (places 1-6, star) ---------- */
+const PLACE_LBL = ['Người dẫn đầu (về nhất)', 'Về thứ 2', 'Về thứ 3', 'Về thứ 4', 'Về thứ 5', 'Về thứ 6'];
+const FAIR_TXT = $('fairNote').textContent;
+$('rigSlots').innerHTML = PLACE_LBL.map((t, i) => `<div><label for="rig${i}">${t}</label><select id="rig${i}"></select></div>`).join('');
+let rig = (() => { try { const v = JSON.parse(localStorage.getItem('devang.rig') || 'null'); if (v && Array.isArray(v.slots)) return v; } catch (e) {} return null; })() || { slots: ['', '', '', '', '', ''], star: '__default' };
+function saveRig() { try { localStorage.setItem('devang.rig', JSON.stringify(rig)); } catch (e) {} }
+function fillRig() {
+  const list = parse($('names').value), keys = new Set(list.map(p => p.key));
+  const opts = list.map(p => `<option value="${esc(p.key)}">${esc([p.name, p.code, p.team].filter(Boolean).join(' · '))}</option>`).sort((a, b) => a.replace(/<[^>]+>/g, '').localeCompare(b.replace(/<[^>]+>/g, ''), 'vi')).join('');
+  for (let i = 0; i < 6; i++) { const el = $('rig' + i); el.innerHTML = '<option value="">Ngẫu nhiên</option>' + opts; el.value = keys.has(rig.slots[i]) ? rig.slots[i] : ''; }
+  const dflt = (list.find(p => /(^|\s)xuân tú$/i.test(p.name)) || {}).key || '';
+  const sk = rig.star === '__default' ? dflt : rig.star;
+  $('star').innerHTML = '<option value="">Không chọn</option>' + opts; $('star').value = keys.has(sk) ? sk : '';
+  rigNote();
+}
+function rigNote() {
+  const n = [0, 1, 2, 3, 4, 5].filter(i => $('rig' + i).value).length, st = $('star').value;
+  $('rigSum').textContent = 'Cấu hình kết quả' + (n ? ` · đã đặt ${n} vị trí` : ' · tất cả ngẫu nhiên') + (st ? ' · có người gây chú ý' : '');
+  $('fairNote').textContent = n ? 'Lượt này có kết quả định sẵn cho các vị trí đã đặt trong phần cấu hình. Vị trí để Ngẫu nhiên vẫn được bốc ngẫu nhiên.' : FAIR_TXT;
+}
+function readRig() { rig = { slots: [0, 1, 2, 3, 4, 5].map(i => $('rig' + i).value), star: $('star').value }; saveRig(); rigNote(); }
+[0, 1, 2, 3, 4, 5].forEach(i => $('rig' + i).addEventListener('change', readRig)); $('star').addEventListener('change', readRig);
+$('rigReset').onclick = () => { for (let i = 0; i < 6; i++) $('rig' + i).value = ''; readRig(); };
+function rebuildFromInput() { const l = stats(); buildHerd(l.length ? l : parse(SAMPLE).slice(0, 60)); fillRig(); }
 const SAMPLE = sampleList();
 $('names').addEventListener('input', () => { $('sampleNote').hidden = $('names').value !== SAMPLE; clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuildFromInput, 700); snapshotState(); });
 ['title', 'sub', 'prize', 'dur', 'maxN'].forEach(id => $(id).addEventListener('input', () => { if (id === 'title' || id === 'sub') applyTitles(); snapshotState(); }));
