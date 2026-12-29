@@ -205,9 +205,12 @@ const W = 16; // path width
 
 /* ---------- renderer ---------- */
 const canvas = $('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const GPU = (() => { try { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
-const WEAK_GPU = /Intel|UHD|HD Graphics|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(GPU) && !/Arc/i.test(GPU);
+const QS = new URLSearchParams(location.search);
+const GPU = (() => { try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl'), d = gl && gl.getExtension('WEBGL_debug_renderer_info'), r = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; gl && gl.getExtension('WEBGL_lose_context')?.loseContext(); return r; } catch (e) { return ''; } })();
+// Laptop graphics chips: drawing edge smoothing (MSAA) costs about a third of each frame, so it is off there.
+// Add ?q=high to the address to force full quality, or ?q=low to force the light mode.
+const WEAK_GPU = QS.get('q') === 'low' || (QS.get('q') !== 'high' && /Intel|UHD|HD Graphics|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(GPU) && !/Arc/i.test(GPU));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !WEAK_GPU, powerPreference: 'high-performance' });
 const PR_MAX = Math.min(devicePixelRatio || 1, WEAK_GPU ? 1 : (innerWidth * (devicePixelRatio || 1) > 2200 ? 1.15 : 1.5));
 let prNow = PR_MAX, ftAvg = 16, slowT = 0, fastT = 0, shadowLow = false;
 renderer.setPixelRatio(prNow);
@@ -1157,7 +1160,7 @@ const perf = { calls: 0, tris: 0, step: 0, total: 0 };
 function adaptQuality(raw) { // lower the render resolution on slow machines so the race stays smooth
   if (raw > .25 || speedMul !== 1) return;
   ftAvg = ftAvg * .94 + raw * 1000 * .06;
-  if (ftAvg > 26) { slowT += raw; fastT = 0; if (slowT > 1.2 && prNow > .6) { prNow = Math.max(.6, +(prNow - .15).toFixed(2)); renderer.setPixelRatio(prNow); resize(); slowT = 0; ftAvg = 20;
+  if (ftAvg > 22) { slowT += raw; fastT = 0; if (slowT > 1.2 && prNow > .6) { prNow = Math.max(.6, +(prNow - .15).toFixed(2)); renderer.setPixelRatio(prNow); resize(); slowT = 0; ftAvg = 20;
       if (prNow <= .9 && !shadowLow) { shadowLow = true; sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } } }
   else if (ftAvg < 13) { fastT += raw; slowT = 0; if (fastT > 6 && prNow < PR_MAX) { prNow = Math.min(PR_MAX, +(prNow + .1).toFixed(2)); renderer.setPixelRatio(prNow); resize(); fastT = 0; } }
   else { slowT = 0; fastT = 0; }
@@ -1191,7 +1194,7 @@ function boot(d = {}) {
   });
 }
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
-window.__game = { get perf() { return { ...perf, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, shot: shot && shot.type }; }, get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; }, three: { scene, renderer, camera, sun }, setPR(v) { prNow = v; renderer.setPixelRatio(v); resize(); }, PR_MAX, GPU,
+window.__game = { get perf() { return { ...perf, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, shot: shot && shot.type }; }, get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; }, three: { scene, renderer, camera, sun }, setPR(v) { prNow = v; renderer.setPixelRatio(v); resize(); }, PR_MAX, GPU, WEAK_GPU,
   bench(n = 20) { const gl = renderer.getContext(), px = new Uint8Array(4); for (let i = 0; i < 3; i++) renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t0) / n).toFixed(2); } };
 }
 </script>
