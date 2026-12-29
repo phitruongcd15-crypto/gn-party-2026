@@ -560,15 +560,28 @@ const goatGeo = (() => {
   const scarf = merge([paint(new THREE.TorusGeometry(.24, .075, 4, 10).rotateX(Math.PI / 2 - .45).translate(0, 1.0, .4), '#ffffff'), paint(new THREE.BoxGeometry(.2, .24, .05).rotateX(.3).translate(0, .84, .6), '#ffffff')]);
   const eyes = merge([1, -1].map(s => paint(new THREE.SphereGeometry(.058, 6, 4).translate(s * .15, 1.28, .83), '#ffffff')).concat([paint(new THREE.SphereGeometry(.05, 5, 3).scale(1.4, .7, .6).translate(0, 1.13, .99), '#ffffff')]));
   const legs = z => merge([1, -1].map(s => paint(new THREE.CylinderGeometry(.075, .062, .56, 6).translate(s * .18, -.28, 0), '#ffffff')).concat([1, -1].map(s => paint(new THREE.CylinderGeometry(.075, .075, .09, 6).translate(s * .18, -.56, 0), '#ffffff'))));
-  return { body, horns, scarf, eyes, legF: legs(.3), legB: legs(-.32) };
+  const far = merge([
+    paint(new THREE.CapsuleGeometry(.34, .55, 1, 5).rotateX(Math.PI / 2).translate(0, .78, -.02), '#ffffff'),
+    paint(new THREE.CylinderGeometry(.15, .2, .38, 4).rotateX(-.55).translate(0, 1.0, .42), '#ffffff'),
+    paint(new THREE.SphereGeometry(.3, 5, 3).scale(.9, 1, 1.05).translate(0, 1.22, .58), '#ffffff'),
+    paint(new THREE.BoxGeometry(.26, .2, .24).translate(0, 1.12, .8), '#ffffff'),
+    paint(new THREE.ConeGeometry(.07, .36, 3).rotateX(-.9).translate(.13, 1.5, .4), '#ff9a4a'),
+    paint(new THREE.ConeGeometry(.07, .36, 3).rotateX(-.9).translate(-.13, 1.5, .4), '#ff9a4a'),
+    ...[[.18, .3], [-.18, .3], [.18, -.32], [-.18, -.32]].map(([x, z]) => paint(new THREE.BoxGeometry(.13, .62, .13).translate(x, .3, z), '#ffffff'))
+  ]);
+  return { body, horns, scarf, eyes, legF: legs(.3), legB: legs(-.32), far };
 })();
 const grad = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
 const toon = hex => new THREE.MeshToonMaterial({ color: hex, gradientMap: grad });
-function IM(geo, mat) { const m = new THREE.InstancedMesh(geo, mat, MAXN); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }
-const mBody = IM(goatGeo.body, toon(0xffffff)), mHorn = IM(goatGeo.horns, toon(0xff9a4a)), mScarf = IM(goatGeo.scarf, toon(0xffffff)), mEye = IM(goatGeo.eyes, new THREE.MeshBasicMaterial({ color: 0x1b1b33 })), mLegF = IM(goatGeo.legF, toon(0xffffff)), mLegB = IM(goatGeo.legB, toon(0xffffff));
+function IM(geo, mat, cap = MAXN) { const m = new THREE.InstancedMesh(geo, mat, cap); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }
+const KN = 56; // goats close to the camera get the detailed model; the rest use a light one
+const mBody = IM(goatGeo.body, toon(0xffffff), KN), mHorn = IM(goatGeo.horns, toon(0xff9a4a), KN), mScarf = IM(goatGeo.scarf, toon(0xffffff), KN), mEye = IM(goatGeo.eyes, new THREE.MeshBasicMaterial({ color: 0x1b1b33 }), KN), mLegF = IM(goatGeo.legF, toon(0xffffff), KN), mLegB = IM(goatGeo.legB, toon(0xffffff), KN);
+const mFar = IM(goatGeo.far, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true }));
+mFar.castShadow = false; mFar.receiveShadow = false;
 mEye.castShadow = false; mHorn.castShadow = false; mScarf.castShadow = false; mLegF.castShadow = false; mLegB.castShadow = false;
-{ const c = new THREE.Color(); for (let i = 0; i < MAXN; i++) { mBody.setColorAt(i, c.set('#ffffff')); mScarf.setColorAt(i, c.set('#ffffff')); mLegF.setColorAt(i, c.set('#ffffff')); mLegB.setColorAt(i, c.set('#ffffff')); } }
+{ const c = new THREE.Color('#ffffff'); for (let i = 0; i < KN; i++) { mBody.setColorAt(i, c); mScarf.setColorAt(i, c); mLegF.setColorAt(i, c); mLegB.setColorAt(i, c); } mFar.setColorAt(MAXN - 1, c); }
+const BC = new Float32Array(MAXN * 3).fill(1), SCC = new Float32Array(MAXN * 3).fill(1); let goatColDirty = true;
 // crown + podium + statue
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: .6, roughness: .28, emissive: 0x7a4c00, flatShading: true });
 const crown = new THREE.Group();
@@ -667,10 +680,10 @@ function buildHerd(list) {
     HEAD[i] = Math.PI + (r() - .5) * 1.4; PH[i] = r() * 6; SPD[i] = 0; PROG[i] = 0; PD[i] = -1;
     GX[i] = X0[i]; GZ[i] = Z0[i]; GY[i] = 0;
     L0[i] = Math.max(.5, Math.hypot(X0[i] - LAT[i], Z0[i] - 3));
-    mScarf.setColorAt(i, c.set(P[i].color));
-    mBody.setColorAt(i, c.set(['#ffffff', '#f3efff', '#eee9ff', '#fffaf3'][i % 4])); mLegF.setColorAt(i, c); mLegB.setColorAt(i, c);
+    c.set(P[i].color).toArray(SCC, i * 3);
+    c.set(['#ffffff', '#f3efff', '#eee9ff', '#fffaf3'][i % 4]).toArray(BC, i * 3);
   }
-  [mBody, mHorn, mScarf, mEye, mLegF, mLegB].forEach(m => { m.count = N; m.instanceColor && (m.instanceColor.needsUpdate = true); });
+  goatColDirty = true;
   gold = false; crown.visible = false; winner = -1;
   updateGoats(0, 0, true);
 }
@@ -732,10 +745,7 @@ function updateGoats(dt, now, force, raceT = null) {
   for (let i = 0; i < N; i++) {
     let x, z, y, pitch = 0, hd = HEAD[i], spd;
     if (gold && i === winner) {
-      PH[i] += dt * 2; eu.set(0, HEAD[i], 0); q.setFromEuler(eu); vp.set(GX[i], GY[i] + Math.abs(Math.sin(PH[i])) * .25, GZ[i]); mG.compose(vp, q, vsG);
-      mBody.setMatrixAt(i, mG); mHorn.setMatrixAt(i, mG); mScarf.setMatrixAt(i, mG); mEye.setMatrixAt(i, mG);
-      mR.makeRotationX(0); mR.setPosition(0, .58, .3); mL.multiplyMatrices(mG, mR); mLegF.setMatrixAt(i, mL);
-      mR.setPosition(0, .58, -.32); mL.multiplyMatrices(mG, mR); mLegB.setMatrixAt(i, mL); continue;
+      PH[i] += dt * 2; PIT[i] = 0; BOBY[i] = GY[i] + Math.abs(Math.sin(PH[i])) * .25; SW[i] = 0; SCL[i] = 1.8; continue;
     }
     if (raceT === null || raceT <= 0) {
       // idle wander in pen
@@ -761,13 +771,40 @@ function updateGoats(dt, now, force, raceT = null) {
     PH[i] += dt * (3 + SPD[i] * 3.4);
     const bob = Math.abs(Math.sin(PH[i])) * .2 * run;
     GX[i] = x; GZ[i] = z; GY[i] = y;
-    eu.set(pitch, hd, 0); q.setFromEuler(eu); vp.set(x, y + bob, z); mG.compose(vp, q, vs);
-    mBody.setMatrixAt(i, mG); mHorn.setMatrixAt(i, mG); mScarf.setMatrixAt(i, mG); mEye.setMatrixAt(i, mG);
-    const sw = Math.sin(PH[i]) * .75 * run + (run < .1 ? 0 : 0);
-    mR.makeRotationX(sw); mR.setPosition(0, .58, .3); mL.multiplyMatrices(mG, mR); mLegF.setMatrixAt(i, mL);
-    mR.makeRotationX(-sw); mR.setPosition(0, .58, -.32); mL.multiplyMatrices(mG, mR); mLegB.setMatrixAt(i, mL);
+    PIT[i] = pitch; BOBY[i] = y + bob; SW[i] = Math.sin(PH[i]) * .75 * run; SCL[i] = 1;
   }
-  [mBody, mHorn, mScarf, mEye, mLegF, mLegB].forEach(m => m.instanceMatrix.needsUpdate = true);
+}
+// Called after the camera moves: draws only goats inside the frame, the nearest KN with the detailed model.
+const PIT = A(), BOBY = A(), SW = A(), SCL = A(), keys = new Float64Array(MAXN), SLOTG = new Int32Array(KN).fill(-1);
+const frus = new THREE.Frustum(), pvm = new THREE.Matrix4(), sph = new THREE.Sphere(), vsc = new THREE.Vector3(), NEAR_R2 = 80 * 80;
+function layoutGoats() {
+  camera.updateMatrixWorld(); pvm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frus.setFromProjectionMatrix(pvm);
+  const cp = camera.position; let nv = 0;
+  for (let i = 0; i < N; i++) {
+    const s = SCL[i]; sph.center.set(GX[i], BOBY[i] + .8 * s, GZ[i]); sph.radius = 1.4 * s;
+    if (!frus.intersectsSphere(sph)) continue;
+    const dx = GX[i] - cp.x, dy = BOBY[i] - cp.y, dz = GZ[i] - cp.z;
+    const d2 = (gold && i === winner) ? 0 : dx * dx + dy * dy + dz * dz;
+    keys[nv++] = Math.floor(d2 * 16) * 4096 + i;
+  }
+  const ks = keys.subarray(0, nv); ks.sort();
+  let nn = 0, nf = 0; const fc = mFar.instanceColor.array, nb = mBody.instanceColor.array, ns = mScarf.instanceColor.array, nlf = mLegF.instanceColor.array, nlb = mLegB.instanceColor.array;
+  for (let k = 0; k < nv; k++) {
+    const key = ks[k], i = key % 4096, d2 = Math.floor(key / 4096) / 16, s = SCL[i];
+    eu.set(PIT[i], HEAD[i], 0); q.setFromEuler(eu); vp.set(GX[i], BOBY[i], GZ[i]); vsc.set(s, s, s); mG.compose(vp, q, vsc);
+    if (nn < KN && d2 < NEAR_R2) {
+      const j = nn++;
+      mBody.setMatrixAt(j, mG); mHorn.setMatrixAt(j, mG); mScarf.setMatrixAt(j, mG); mEye.setMatrixAt(j, mG);
+      mR.makeRotationX(SW[i]); mR.setPosition(0, .58, .3); mL.multiplyMatrices(mG, mR); mLegF.setMatrixAt(j, mL);
+      mR.makeRotationX(-SW[i]); mR.setPosition(0, .58, -.32); mL.multiplyMatrices(mG, mR); mLegB.setMatrixAt(j, mL);
+      if (SLOTG[j] !== i || goatColDirty) { SLOTG[j] = i; for (let c = 0; c < 3; c++) { const b = BC[i * 3 + c]; nb[j * 3 + c] = b; nlf[j * 3 + c] = b; nlb[j * 3 + c] = b; ns[j * 3 + c] = SCC[i * 3 + c]; } }
+    } else {
+      mFar.setMatrixAt(nf, mG); fc[nf * 3] = BC[i * 3]; fc[nf * 3 + 1] = BC[i * 3 + 1]; fc[nf * 3 + 2] = BC[i * 3 + 2]; nf++;
+    }
+  }
+  goatColDirty = false;
+  for (const m of [mBody, mHorn, mScarf, mEye, mLegF, mLegB]) { m.count = nn; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  mFar.count = nf; mFar.instanceMatrix.needsUpdate = true; mFar.instanceColor.needsUpdate = true;
 }
 
 /* ---------- HUD: tags, bubbles, board ---------- */
@@ -1055,7 +1092,7 @@ function showWinner() {
   const w = P[winner];
   // move winner onto podium, gold
   const c = podium.position; GX[winner] = c.x; GZ[winner] = c.z; GY[winner] = c.y + 2.45; 
-  gold = true; const gc = new THREE.Color('#ffc83a'); mBody.setColorAt(winner, gc); mLegF.setColorAt(winner, gc); mLegB.setColorAt(winner, gc); [mBody, mLegF, mLegB].forEach(m => m.instanceColor.needsUpdate = true);
+  gold = true; new THREE.Color('#ffc83a').toArray(BC, winner * 3); goatColDirty = true;
   crown.visible = true;
   cut('win', 1e9, { a0: Math.atan2(finishPos.x - podium.position.x, finishPos.z - podium.position.z) + .5 });
   HEAD[winner] = shot.a0 - .25;
@@ -1144,6 +1181,7 @@ function boot(d = {}) {
     updateClouds(clockT);
     if (gold && winner >= 0) { crown.position.set(GX[winner] + Math.sin(HEAD[winner]) * 1.0, GY[winner] + 2.95, GZ[winner] + Math.cos(HEAD[winner]) * 1.0); crown.scale.setScalar(1.8); crown.rotation.y += dt; }
     updateCamera(dt);
+    layoutGoats();
     const tB = performance.now();
     renderer.render(scene, camera);
     perf.calls = renderer.info.render.calls; perf.tris = renderer.info.render.triangles; perf.step = perf.step * .9 + (tB - tA) * .1; perf.total = perf.total * .9 + (performance.now() - tA) * .1;
