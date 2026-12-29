@@ -121,6 +121,7 @@ main{max-width:1000px;padding:14px 12px 24px}
 .hello .rep{margin:8px 0 0}
 .cf{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
 .tx{margin-top:10px;font-size:.9rem}.tx b{color:var(--red)}.don>b{color:var(--red);font-size:1.02rem}.don .note{margin-top:2px}.gio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.gio>div{background:var(--cream2);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}.gio small{display:block;font-size:.7rem;color:var(--mut)}.gio b{font-size:1.15rem;color:var(--red)}
+.ban>div{align-items:center}.ban b{width:22px}.ban>div>span:nth-child(2){flex:1}.ban strong{display:block;font-weight:600}.ban small{color:var(--mut);font-size:.76rem}
 .tiles>:last-child:nth-child(odd){grid-column:1/-1}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{display:block;text-align:left;text-decoration:none;color:#fff;border:0;border-radius:16px;padding:14px;min-height:92px}
@@ -275,12 +276,21 @@ body.has-me .hero,body.has-me #searchCard{display:none}
       var c=el('div','card don'); c.appendChild(el('b','',d[1])); c.appendChild(el('div','note',d[2])); if(d[5]) c.appendChild(el('div','msg warn',d[5]));
       var gio=el('div','gio'); [['Tập trung',d[3]],['Xuất phát',d[4]],['Đến Lưng Đồi','09:00']].forEach(function(x){var o=el('div'); o.appendChild(el('small','',x[0])); o.appendChild(el('b','',x[1])); gio.appendChild(o)}); c.appendChild(gio); var tx=(TRUONG[p.dot]||{})[d[0]]; if(tx){var q1=el('div','tx','Trưởng xe: '); q1.appendChild(el('b','',tx)); c.appendChild(q1)} out.appendChild(c);
     }
+    var cb=p.cungBan||[];
+    if(cb.length){
+      var hb=el('div','sec-t','Người cùng bàn · Bàn '+p.ban+' ('+cb.length+' người)'); hb.id='cungban'; hb.style.scrollMarginTop='110px'; out.appendChild(hb);
+      var bt=cb.filter(function(m){return m.truong})[0];
+      if(bt) out.appendChild(el('div','msg '+(bt.toi?'warn':'ok'), bt.toi?'Bạn là bàn trưởng, nhờ bạn điều phối bàn mình.':'Bàn trưởng: '+bt.ten+' ('+bt.sieuThi+')'));
+      var ds=el('div','tl ban'); cb.slice().sort(function(a,b){return (b.truong?1:0)-(a.truong?1:0)}).forEach(function(m,i){
+        var r=el('div'); r.appendChild(el('b','',String(i+1))); var x=el('span'); x.appendChild(el('strong','',m.ten+(m.toi?' (bạn)':''))); x.appendChild(el('small','',m.sieuThi)); r.appendChild(x);
+        if(m.truong) r.appendChild(el('span','tag sub','Bàn trưởng')); ds.appendChild(r)}); out.appendChild(ds);
+    }
     out.appendChild(el('div','sec-t','Tiện ích'));
     var g=el('div','tiles');
     var tile=function(c,ic,ten,mo,href,go){ var a=el(href?'a':'button','tile '+c); if(href){a.href=href; if(/^http/.test(href)){a.target='_blank'; a.rel='noopener'}} else {a.type='button'; a.addEventListener('click',go)} a.appendChild(el('i','',ic)); a.appendChild(el('b','',ten)); a.appendChild(el('span','',mo)); g.appendChild(a) };
     var to=function(id){return function(){var e=$(id); if(e.tagName==='DETAILS') e.open=true; e.scrollIntoView({behavior:'smooth'})}};
     tile('t1','🚌','Xe đưa đón',d?'Tập trung '+d[3]:(p.maXe==='Tự di chuyển'?'Tự di chuyển':(p.maXe||'-')),null,d?to('don'):function(){window.scrollTo({top:0,behavior:'smooth'})});
-    tile('t4','🪑','Chỗ ngồi của tôi',p.tenBan||(p.ban?'Bàn '+p.ban:'Chưa xếp'),null,function(){window.scrollTo({top:0,behavior:'smooth'})});
+    tile('t4','🪑','Chỗ ngồi của tôi',p.tenBan||(p.ban?'Bàn '+p.ban:'Chưa xếp'),null,cb.length?to('cungban'):function(){window.scrollTo({top:0,behavior:'smooth'})});
     tile('t2','🗓️','Lịch trình','Timeline cả ngày',null,to('lich'));
     tile('t3','🍲','Thực đơn','Tiệc trưa 11:30',null,to('menu'));
     tile('t6','📍','Đường đi','Bản đồ Lưng Đồi','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Lưng Đồi Camping Thanh Thủy Phú Thọ'));
