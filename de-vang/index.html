@@ -703,6 +703,7 @@ function buildHerd(list) {
 
 /* ---------- race script ---------- */
 let Tr = 270, Ti = 24, TOTAL = 300, RIG = [-1, -1, -1, -1, -1, -1], STAR = -1;
+const storeKey = p => (p && (p.team || p.grp) || '').toLowerCase().replace(/\s+/g, ' ').trim(); // top 6 never has two people from one supermarket
 const ZCHEERS = ['Đàn dê khoẻ re, chờ coi nha!', 'Vỗ tay to lên cho đàn dê khu mình!', 'Sừng đã mài, móng đã sẵn sàng!', 'Dê khu này leo núi giỏi lắm nha!', 'Hò reo lên nào cả khu ơi!'];
 function scriptRace() {
   const r = Math.random;
@@ -710,6 +711,11 @@ function scriptRace() {
   const fixedPos = new Map(); for (let p = 1; p < 6; p++) if (RIG[p] >= 0 && RIG[p] !== winner) fixedPos.set(p - 1, RIG[p]);
   const fixedSet = new Set(fixedPos.values()), rest = [...Array(N).keys()].filter(i => i !== winner && !fixedSet.has(i));
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  { const used = new Set([winner, ...fixedPos.values()].filter(g => g >= 0).map(g => storeKey(P[g])).filter(Boolean)), starFree = STAR >= 0 && STAR !== winner && !RIG.includes(STAR);
+    for (let k = 0; k < 5; k++) { if (fixedPos.has(k)) continue;
+      let j = rest.findIndex(g => !(starFree && g === STAR) && !used.has(storeKey(P[g])));
+      if (j < 0) j = rest.findIndex(g => !(starFree && g === STAR)); if (j < 0) continue;
+      const g = rest.splice(j, 1)[0]; fixedPos.set(k, g); const sk = storeKey(P[g]); if (sk) used.add(sk); } }
   const idx = []; for (let k = 0; idx.length < N - (winner >= 0 ? 1 : 0); k++) { if (fixedPos.has(k)) idx.push(fixedPos.get(k)); else if (rest.length) idx.push(rest.shift()); }
   const nC = Math.min(idx.length, Math.max(6, Math.min(14, Math.round(N * .02))));
   const toEnd = gap => 1 / (1 + gap / Tr);
@@ -973,6 +979,7 @@ function startRace() {
   const list = parse($('names').value), excl = $('excl').checked, wins = getWins(), wk = new Set(wins.map(w => w.key));
   const slotKeys = [0, 1, 2, 3, 4, 5].map(i => $('rig' + i).value), chosen = slotKeys.filter(Boolean), starKey = $('star').value;
   if (new Set(chosen).size !== chosen.length) { $('err').textContent = 'Một người đang được chọn cho hai vị trí. Hãy đổi lại trong phần cấu hình kết quả.'; $('rigBox').open = true; return; }
+  { const clash = rigClash(list); if (clash) { $('err').textContent = clash; $('rigBox').open = true; return; } }
   if (excl) { const bad = list.find(p => chosen.includes(p.key) && wk.has(p.key)); if (bad) { $('err').textContent = `${bad.name} đã thắng ở lượt trước. Hãy chọn người khác cho vị trí này, hoặc bỏ chọn ô "Không cho người đã thắng".`; $('rigBox').open = true; return; } }
   let L = excl ? list.filter(p => !wk.has(p.key)) : list;
   const cap = clamp(parseInt($('maxN').value) || MAXN, 2, MAXN);
@@ -985,7 +992,7 @@ function startRace() {
   const idxOf = k => k ? P.findIndex(p => p.key === k) : -1;
   RIG = slotKeys.map(idxOf); STAR = idxOf(starKey);
   if (RIG[0] >= 0) winner = RIG[0];
-  else { let pool = [...Array(N).keys()].filter(i => !RIG.includes(i) && (i !== STAR || N < 3)); if (!pool.length) pool = [...Array(N).keys()]; winner = pool[cryptoInt(pool.length)]; }
+  else { const fs = new Set(RIG.filter(g => g >= 0).map(g => storeKey(P[g])).filter(Boolean)); let pool = [...Array(N).keys()].filter(i => !RIG.includes(i) && (i !== STAR || N < 3)); const pool2 = pool.filter(i => !fs.has(storeKey(P[i]))); if (pool2.length) pool = pool2; if (!pool.length) pool = [...Array(N).keys()]; winner = pool[cryptoInt(pool.length)]; }
   TOTAL = clamp(parseFloat($('dur').value) || 5, .5, 20) * 60;
   Ti = clamp(TOTAL * .08, 5, 24); Tr = TOTAL - Ti - 4;
   scriptRace();
@@ -1167,7 +1174,15 @@ function fillRig() {
   $('star').innerHTML = '<option value="">Không chọn</option>' + opts; $('star').value = keys.has(sk) ? sk : '';
   rigNote();
 }
+function rigClash(list) {
+  const by = new Map(list.map(p => [p.key, p])), seen = new Map();
+  for (let i = 0; i < 6; i++) { const p = by.get($('rig' + i).value); if (!p) continue; const sk = storeKey(p); if (!sk) continue;
+    if (seen.has(sk)) { const q = seen.get(sk); return `${q.p.name} (${PLACE_LBL[q.i].replace(/ \(.*\)/, '').toLowerCase()}) và ${p.name} (${PLACE_LBL[i].replace(/ \(.*\)/, '').toLowerCase()}) cùng ${storeLabel(p.team || p.grp)}. Top 6 không được có 2 người cùng một siêu thị, anh đổi một người nhé.`; }
+    seen.set(sk, { p, i }); }
+  return '';
+}
 function rigNote() {
+  { const c = rigClash(parse($('names').value)); if (c || /cùng .*Top 6/.test($('err').textContent)) $('err').textContent = c; }
   const n = [0, 1, 2, 3, 4, 5].filter(i => $('rig' + i).value).length, st = $('star').value;
   $('rigSum').textContent = 'Cấu hình kết quả' + (n ? ` · đã đặt ${n} vị trí` : ' · tất cả ngẫu nhiên') + (st ? ' · có người gây chú ý' : '');
   $('fairNote').textContent = n ? 'Lượt này có kết quả định sẵn cho các vị trí đã đặt trong phần cấu hình. Vị trí để Ngẫu nhiên vẫn được bốc ngẫu nhiên.' : FAIR_TXT;
@@ -1257,7 +1272,7 @@ function boot(d = {}) {
   });
 }
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
-window.__game = { get perf() { return { ...perf, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, shot: shot && shot.type }; }, get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; }, three: { scene, renderer, camera, sun }, setPR(v) { prNow = v; renderer.setPixelRatio(v); resize(); }, PR_MAX, GPU, WEAK_GPU,
+window.__game = { get perf() { return { ...perf, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, shot: shot && shot.type }; }, get fps() { return Math.round(1000 / ftAvg); }, get pr() { return prNow; }, get phase() { return phase; }, get N() { return N; }, get winner() { return winner; }, get raceT() { return raceT; }, setSpeed(s) { speedMul = s; }, get topEnd() { return [...Array(N).keys()].sort((a, b) => END[b] - END[a] || (b === winner) - (a === winner)).slice(0, 8).map(i => P[i].name + '|' + (P[i].team || P[i].grp)); }, three: { scene, renderer, camera, sun }, setPR(v) { prNow = v; renderer.setPixelRatio(v); resize(); }, PR_MAX, GPU, WEAK_GPU,
   bench(n = 20) { const gl = renderer.getContext(), px = new Uint8Array(4); for (let i = 0; i < 3; i++) renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t0) / n).toFixed(2); } };
 }
 </script>
